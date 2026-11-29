@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from app import config
+from app import config, flags, legal
 
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 TEXTO_SOBRE_PRIMARIO = "#F2F7FA"
@@ -120,7 +120,7 @@ def datos_publicos() -> dict:
     claro, oscuro = colores_meta()
     return {"nombre": nombre(), "corto": corto(), "eslogan": config.MARCA_ESLOGAN, "descripcion": config.MARCA_DESCRIPCION,
             "conjunto": config.CONJUNTO_NOMBRE, "asistente": config.MARCA_ASISTENTE, "color": color_valido(), "tema_claro": claro, "tema_oscuro": oscuro,
-            "landing": config.LANDING_ACTIVA}
+            "landing": config.LANDING_ACTIVA, "responsable": legal.responsable(), "modulos": flags.modulos()}
 
 
 def _json_en_atributo(datos: dict) -> str:

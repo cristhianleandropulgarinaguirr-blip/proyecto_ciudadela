@@ -135,6 +135,18 @@ def _con_acceso(db: Session, asamblea_id: int, usuario: Usuario, bloquear: bool 
     return a
 
 
+def _aviso_segunda(a: Asamblea) -> Optional[str]:
+    """Advertencia (no bloqueo) si la segunda convocatoria escrita a mano no es la fecha que sale de la ley: tercer día hábil siguiente, 8 p. m. (Art. 41, Ley 675).
+    Una fecha mal puesta vicia la segunda convocatoria, por eso se avisa; el reglamento del conjunto podría decir otra cosa, así que el administrador decide."""
+    if a.estado not in (EstadoAsamblea.BORRADOR.value, EstadoAsamblea.CONVOCADA.value):
+        return None
+    legal = calendario_co.segunda_convocatoria(a.fecha_sesion, config.ASAMBLEA_SABADO_HABIL)
+    if abs((a.fecha_segunda - legal).total_seconds()) < 60:
+        return None
+    return (f"La segunda convocatoria que escribiste ({reglas.fmt_local(a.fecha_segunda)}) no coincide con la que sale de la ley: el tercer día hábil siguiente a las 8 p. m., "
+            f"es decir el {reglas.fmt_local(legal)} (Art. 41, Ley 675; sin domingos ni festivos). Si tu reglamento dice otra cosa, déjala así; si no, corrígela antes de convocar.")
+
+
 def _vista(db: Session, a: Asamblea, usuario: Usuario) -> esq.AsambleaResponse:
     docs = reglas.documentos_adjuntos(db, a.id)
     r = esq.AsambleaResponse.model_validate(a)
@@ -143,6 +155,7 @@ def _vista(db: Session, a: Asamblea, usuario: Usuario) -> esq.AsambleaResponse:
     r.dias_anticipacion = reglas.dias_de_anticipacion(a)
     if usuario.rol == ADMIN.value:
         r.morosos = json.loads(a.morosos_snapshot) if a.morosos_snapshot else None
+        r.aviso_segunda = _aviso_segunda(a)
     elif usuario.rol == RESIDENTE.value:
         u = _unidad_de(db, usuario)
         mi = esq.MiUnidadResponse(apartamento=u.apartamento if u else usuario.apartamento)
@@ -385,7 +398,7 @@ def sin_quorum(asamblea_id: int, db: Session = Depends(get_db), admin: Usuario =
 
 @router.post("/{asamblea_id}/instalar", response_model=esq.AsambleaResponse, summary="Instalar la asamblea",
              description="Solo **Administrador**. **Primera convocatoria**: exige más del 50 % de los coeficientes presentes. **Segunda**: exige haber declarado antes «sin quórum», que ya sea su "
-                         "fecha y que haya un número plural de propietarios (2 o más unidades). Exige que los coeficientes sumen 100 %. Guarda el quórum inicial.",
+                         "fecha y que haya un número plural de propietarios (2 o más PERSONAS distintas; un dueño con varios apartamentos cuenta una vez). Exige que los coeficientes sumen 100 %. Guarda el quórum inicial.",
              responses={409: {"description": "Aún no es la hora, no hay quórum o la base de coeficientes está incompleta"}})
 def instalar(asamblea_id: int, db: Session = Depends(get_db), admin: Usuario = Depends(requiere_roles(ADMIN))):
     reglas_unidades.sincronizar(db)
@@ -402,8 +415,10 @@ def instalar(asamblea_id: int, db: Session = Depends(get_db), admin: Usuario = D
         numero = 2 if a.sin_quorum_en else 1
     elif not a.sin_quorum_en:
         raise HTTPException(status_code=409, detail=f"Sin quórum: hay {q['porcentaje']:g} % y se necesita más del 50 %. Si pasada la hora no se logra, declara «sin quórum» para pasar a la segunda convocatoria.")
-    elif q["unidades_presentes"] < 2:
-        raise HTTPException(status_code=409, detail="La segunda convocatoria necesita un número plural de propietarios: se requieren al menos 2 unidades presentes.")
+    elif q["propietarios_presentes"] < 2:       # v5.11 · propietarios DISTINTOS, no unidades: un dueño con varios apartamentos cuenta una sola vez
+        raise HTTPException(status_code=409, detail="La segunda convocatoria necesita un número plural de propietarios: hay menos de 2 propietarios distintos presentes "
+                                                    f"({q['unidades_presentes']} unidad(es) acreditada(s)). Si un mismo dueño tiene varios apartamentos cuenta una sola vez; "
+                                                    "registra su cédula en «Usuarios» para que el sistema lo reconozca.")
     else:
         numero = 2
     a.estado = EstadoAsamblea.EN_SESION.value
@@ -494,8 +509,9 @@ def _acreditar(db: Session, a: Asamblea, u: Unidad, actor: Usuario, tipo: str, n
             raise HTTPException(status_code=400, detail="Para acreditar a un apoderado, escoge un poder aprobado.")
         if poder.estado != EstadoPoder.APROBADO.value or poder.asamblea_id != a.id or poder.unidad_id != u.id:
             raise HTTPException(status_code=400, detail="Ese poder no está aprobado para esta unidad en esta asamblea.")
-        if reglas.usuario_es_personal(db, poder.apoderado_usuario_id):
-            raise HTTPException(status_code=400, detail="El administrador y el personal del conjunto no pueden representar a otros propietarios.")
+        motivo = reglas.impedimento_apoderado(db, poder.apoderado_usuario_id, poder.apoderado_documento)
+        if motivo:
+            raise HTTPException(status_code=400, detail=motivo)
         usados = db.query(func.count(AsambleaAsistente.id)).filter(AsambleaAsistente.asamblea_id == a.id, AsambleaAsistente.es_apoderado.is_(True),
                                                                     AsambleaAsistente.documento == poder.apoderado_documento, AsambleaAsistente.unidad_id != u.id).scalar() or 0
         if usados >= a.max_poderes:
@@ -670,6 +686,9 @@ async def subir_poder(asamblea_id: int, apoderado_nombre: str = Form(..., min_le
     nombre = " ".join(apoderado_nombre.split())
     if len(documento) < 5 or len(nombre) < 3:
         raise HTTPException(status_code=400, detail="Escribe el nombre completo y el número de documento del apoderado.")
+    motivo = reglas.impedimento_apoderado(db, None, documento)       # v5.11 · se avisa desde que se sube, no solo al aprobar
+    if motivo:
+        raise HTTPException(status_code=400, detail=motivo)
     if db.query(AsambleaPoder.id).filter(AsambleaPoder.asamblea_id == a.id, AsambleaPoder.unidad_id == u.id,
                                          AsambleaPoder.estado.in_([EstadoPoder.PENDIENTE.value, EstadoPoder.APROBADO.value])).first():
         raise HTTPException(status_code=409, detail="Esta unidad ya tiene un poder pendiente o aprobado para esta asamblea.")
@@ -737,8 +756,9 @@ def aprobar_poder(asamblea_id: int, poder_id: int, datos: esq.PoderAprobar, db: 
         if not db.query(Usuario.id).filter(Usuario.id == datos.apoderado_usuario_id).first():
             raise HTTPException(status_code=400, detail="La cuenta del apoderado no existe.")
         p.apoderado_usuario_id = datos.apoderado_usuario_id
-    if reglas.usuario_es_personal(db, p.apoderado_usuario_id):
-        raise HTTPException(status_code=400, detail="El administrador y el personal del conjunto no pueden recibir poderes de otros propietarios.")
+    motivo = reglas.impedimento_apoderado(db, p.apoderado_usuario_id, p.apoderado_documento)
+    if motivo:
+        raise HTTPException(status_code=400, detail=motivo.replace("representar", "recibir poderes de"))
     ya = reglas.poderes_del_apoderado(db, a, p.apoderado_documento, excluir_poder_id=p.id)
     if ya >= a.max_poderes:
         raise HTTPException(status_code=400, detail=f"{p.apoderado_nombre} ya tiene {ya} poder(es) aprobado(s): el máximo en esta asamblea es {a.max_poderes}.")
@@ -848,7 +868,7 @@ def convocatoria_pdf(asamblea_id: int, db: Session = Depends(get_db), admin: Usu
         partes += [Paragraph("• " + escape(d.titulo) + f" ({escape(d.categoria)})", normal) for d in docs]
     partes += [Paragraph("Representación", sub),
                Paragraph(f"Quien no pueda asistir puede hacerse representar mediante poder escrito. Cada persona puede representar hasta {a.max_poderes} unidad(es). "
-                         "El administrador y el personal del conjunto no pueden recibir poderes." + (" Conforme al reglamento, las unidades en mora no tendrán derecho a voto." if a.restringe_mora else ""), normal),
+                         + ("El administrador, el personal del conjunto, los miembros del Consejo de Administración y el revisor fiscal no pueden recibir poderes." if config.ASAMBLEA_BLOQUEA_PODER_CONSEJO else "El administrador y el personal del conjunto no pueden recibir poderes.") + (" Conforme al reglamento, las unidades en mora no tendrán derecho a voto." if a.restringe_mora else ""), normal),
                Paragraph("Propietarios en mora al momento de la convocatoria", sub)]
     if lista:
         filas = [["Unidad", "Saldo adeudado"]] + [[escape(f["apartamento"]), _cop(f["saldo"])] for f in lista]

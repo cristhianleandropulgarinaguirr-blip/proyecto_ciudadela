@@ -39,6 +39,8 @@ export async function render(ctx) {
         h("td", { "data-et": "Parqueadero" }, h("button", { class: "btn suave sm", onclick: () => editarParqueadero(u) }, u.parqueadero_asignado)),
         h("td", { "data-et": "Coeficiente" }, u.rol === "Residente" && u.apartamento ? h("button", { class: "btn suave sm", title: "Porcentaje de copropiedad del apartamento (Ley 675)", onclick: () => editarCoeficiente(u) },
           u.coeficiente != null ? `${Number(u.coeficiente).toLocaleString(locale(), { maximumFractionDigits: 4 })} %` : "Asignar") : "—"),
+        h("td", { "data-et": "Cédula / cargo" }, h("button", { class: "btn suave sm", title: "Cédula y cargo en la copropiedad (el Consejo y el revisor fiscal no reciben poderes)", onclick: () => editarCargo(u) },
+          u.cargo_ph ?? (u.documento ? "Cédula ✓" : "Registrar"))),
         h("td", { "data-et": "Cartera" }, u.rol === "Residente" ? (u.esta_al_dia ? badge("Al día", "Al día") : badge("En mora", "En mora")) : "—"),
         h("td", { "data-et": "Activo" }, h("div", { class: "acciones-celda" }, h("label", { class: "switch" }, sw, h("i")),
           yo ? null : h("button", { class: "btn suave sm", title: "Genera una contraseña temporal", onclick: () => restablecerClave(u) }, "Restablecer clave"))));
@@ -86,6 +88,22 @@ export async function render(ctx) {
     val.focus();
   }
 
+  function editarCargo(u) {
+    const doc = h("input", { id: "cc", placeholder: " ", inputmode: "text", maxlength: "30", autocomplete: "off", value: u.documento ?? "" });
+    const cargo = h("select", { id: "cargo" }, [["", "Sin cargo"], ["Consejero", "Miembro del Consejo de Administración"], ["Revisor fiscal", "Revisor fiscal"]]
+      .map(([v, t]) => h("option", { value: v, selected: (u.cargo_ph ?? "") === v }, t)));
+    const ok = h("button", { class: "btn", type: "submit", form: "f-cargo" }, "Guardar");
+    const m = modal(`Cédula y cargo de ${u.nombre_completo}`, h("form", { id: "f-cargo", novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      try { Object.assign(u, await conCarga(ok, () => api(`/usuarios/${u.id}/cargo`, { metodo: "PATCH", json: { documento: doc.value.trim() || null, cargo_ph: cargo.value || null } }))); toast("Cédula y cargo guardados"); m.cerrar(); pintar(); }
+      catch (err) { toast(err.message, "error"); }
+    } }, h("div", { class: "field" }, doc, h("label", { for: "cc" }, "Cédula (opcional)")),
+    h("div", { class: "field" }, cargo, h("label", { for: "cargo" }, "Cargo en la copropiedad")),
+    h("p", { class: "small muted" }, "Sirve para dos cosas: que quien sea del Consejo o revisor fiscal no pueda recibir poderes de otros propietarios, y que un mismo dueño con varios apartamentos cuente una sola vez en la segunda convocatoria. La cédula es un dato personal: solo la ve el administrador.")),
+    { pie: [h("button", { class: "btn suave", onclick: () => m.cerrar() }, "Cancelar"), ok] });
+    doc.focus();
+  }
+
   // Resumen del coeficiente del conjunto (para saber si ya se puede votar por coeficiente).
   const avisoCoef = h("p", { class: "small muted", style: "margin:.2rem 0 .8rem" });
   async function resumen() {
@@ -129,5 +147,5 @@ export async function render(ctx) {
       avisoCoef,
       h("div", { style: "margin-bottom:.5rem" }, chips),
       h("div", { class: "tabla-wrap tabla-ancha" }, h("table", { class: "tabla" },
-        h("thead", {}, h("tr", {}, ["Usuario", "Rol", "Apartamento", "Parqueadero", "Coeficiente", "Cartera", "Activo"].map((t) => h("th", {}, t)))), cuerpo)), vacio));
+        h("thead", {}, h("tr", {}, ["Usuario", "Rol", "Apartamento", "Parqueadero", "Coeficiente", "Cédula / cargo", "Cartera", "Activo"].map((t) => h("th", {}, t)))), cuerpo)), vacio));
 }

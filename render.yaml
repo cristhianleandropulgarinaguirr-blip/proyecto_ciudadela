@@ -57,7 +57,33 @@ services:
         sync: false
       - key: URL_PUBLICA              # v3.6 · opcional: dirección pública de la app para el QR del paz y salvo
         sync: false
-      - key: DOCS_ACTIVAS             # v4.2 · «1» = /docs (Swagger) visible para la demo; «0» = oculto (ponlo en «0» en la app de un cliente ya contratado)
+      - key: DOCS_ACTIVAS             # v4.2 · «1» = /docs (Swagger) visible para la demo; «0» = oculto. v5.11: en la app real va en «0» (para mostrarla al instructor, ponla en «1» en Render → Environment y vuelve a «0» después)
+        value: "0"
+      - key: CONJUNTO_RAZON_SOCIAL    # v5.11 · RESPONSABLE de los datos personales (Ley 1581): sale en la política y en el aviso de privacidad de la portería
+        sync: false
+      - key: CONJUNTO_NIT
+        sync: false
+      - key: CONJUNTO_CORREO_DATOS    # correo donde los residentes ejercen sus derechos sobre sus datos
+        sync: false
+      - key: CONJUNTO_TELEFONO
+        sync: false
+      - key: POLITICA_DATOS_URL       # enlace al PDF de la Política de Tratamiento de Información completa
+        sync: false
+      - key: TRASTEO_BLOQUEA_POR_MORA # v5.11 · «0» = la mora solo advierte y no se retienen bienes (recomendado); «1» = sin paz y salvo no se aprueba el trasteo
+        value: "0"
+      - key: ASAMBLEA_BLOQUEA_PODER_CONSEJO   # v5.11 · «1» = el Consejo y el revisor fiscal no reciben poderes de otros propietarios
+        value: "1"
+      - key: MODULO_ASAMBLEAS         # v5.11 · interruptores de módulos: «1» encendido (por defecto), «0» apagado (no se ve y la API responde 404)
+        value: "1"
+      - key: MODULO_VOTACIONES
+        value: "1"
+      - key: MODULO_COMERCIO
+        value: "1"
+      - key: MODULO_CHAT
+        value: "1"
+      - key: MODULO_VOZ
+        value: "1"
+      - key: MODULO_IDIOMA
         value: "1"
       - key: LANDING_ACTIVA           # v4.7 · «0» en la APP REAL: la raíz (/) abre directo la app y «Solicitar demo» queda desactivado. La landing vive SOLO en el servicio de la demo (ver abajo).
         value: "0"

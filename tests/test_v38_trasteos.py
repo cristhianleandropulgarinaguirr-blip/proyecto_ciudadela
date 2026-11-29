@@ -1,10 +1,20 @@
 # tests/test_v38_trasteos.py — Versión 3.8, Fase 3 (operativo): trasteos con solicitud, validación de paz y salvo, aprobación y alerta al guardia.
 from datetime import timedelta
 
+import pytest
+
+from app import config
+
 from app.models import Auditoria, Notificacion, PazSalvo, Trasteo, ahora_utc
 from tests.test_arrendamientos import ADM, ANA, CEL, LUIS, inquilino_activo
 from tests.test_v36_paz_kpis import poner_saldo
 from tests.test_delegaciones import id_de
+
+
+@pytest.fixture(autouse=True)
+def _regla_estricta(monkeypatch):
+    """v5.11: por defecto la mora solo advierte. Estas pruebas (de la v3.8) comprueban la regla estricta, que sigue disponible con TRASTEO_BLOQUEA_POR_MORA=1."""
+    monkeypatch.setattr(config, "TRASTEO_BLOQUEA_POR_MORA", True)
 
 
 def iso(horas):

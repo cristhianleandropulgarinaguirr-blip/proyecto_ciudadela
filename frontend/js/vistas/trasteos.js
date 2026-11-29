@@ -32,7 +32,7 @@ function formularioSolicitud(alCrear) {
     chips.replaceChildren(...[["Salida", "Voy a sacar muebles"], ["Entrada", "Voy a meter muebles"]].map(([id, t]) =>
       h("button", { class: "chip", type: "button", "aria-pressed": String(tipo === id), onclick: () => { tipo = id; pintar(); } }, t)));
     ayuda.textContent = tipo === "Salida"
-      ? "Para sacar muebles el apartamento debe estar al día con la administración. El sistema genera tu paz y salvo automáticamente; si hay saldo pendiente, no se podrá solicitar."
+      ? "Si el apartamento está al día, el sistema genera tu paz y salvo automáticamente. Si hay saldo pendiente puedes solicitar igual: la administración lo verá y deberá autorizar la salida (el conjunto cobra la deuda por otra vía, no retiene tus muebles)."
       : "Para meter muebles solo necesitas la aprobación de la administración.";
   };
 
@@ -66,10 +66,11 @@ function tarjeta(t, rol, recargar) {
 
   if (admin && t.estado === "Pendiente") {
     btns.push(h("button", { class: "btn", onclick: async () => {
-      const texto = t.tipo === "Salida" ? "Se avisa a la portería. El paz y salvo se vuelve a comprobar ahora." : "Se avisa a la portería.";
-      if (!(await confirmar(t.simultaneo_con ? "Ya hay otro trasteo en ese horario" : "¿Aprobar el trasteo?",
+      const texto = t.con_deuda ? "Este apartamento tiene saldo pendiente. Puedes autorizar la salida: queda constancia de la deuda y el cobro sigue por la vía ejecutiva, pero el conjunto no puede retener los bienes de quien se muda. Se avisa a la portería."
+        : t.tipo === "Salida" ? "Se avisa a la portería. El paz y salvo se vuelve a comprobar ahora." : "Se avisa a la portería.";
+      if (!(await confirmar(t.simultaneo_con ? "Ya hay otro trasteo en ese horario" : t.con_deuda ? "Aprobar con saldo pendiente" : "¿Aprobar el trasteo?",
         t.simultaneo_con ? `El apartamento ${t.simultaneo_con} ya tiene un trasteo aprobado en esa franja. ¿Aprobar este también?` : texto, "Sí, aprobar"))) return;
-      accion("aprobar", { permitir_simultaneo: Boolean(t.simultaneo_con) }, "Trasteo aprobado. Portería ya fue avisada.");
+      accion("aprobar", { permitir_simultaneo: Boolean(t.simultaneo_con), reconocer_deuda: Boolean(t.con_deuda) }, "Trasteo aprobado. Portería ya fue avisada.");
     } }, icono("ok", 16), "Aprobar"));
     btns.push(h("button", { class: "btn peligro sm", onclick: () => pedirMotivo("Rechazar la solicitud", "Explícale al residente por qué no se aprueba.", "Rechazar", true, (motivo) => accion("rechazar", { motivo }, "Solicitud rechazada")) }, "Rechazar"));
   }
@@ -93,6 +94,7 @@ function tarjeta(t, rol, recargar) {
     t.observaciones ? h("p", { class: "small" }, t.observaciones) : null,
     t.tipo === "Salida" && t.paz_salvo_folio ? h("p", { class: "small" }, "Paz y salvo ", h("b", {}, t.paz_salvo_folio), " ", badge(t.paz_salvo_estado)) : null,
     t.motivo ? h("p", { class: "small muted" }, `Motivo: ${t.motivo}`) : null,
+    (admin || guardia) && t.con_deuda ? h("p", { class: "small texto-error" }, guardia ? "El apartamento tiene saldo pendiente, pero la administración decide la salida: no retengas bienes ni discutas con el residente; avisa a la administración." : "Este apartamento tiene saldo pendiente. Puedes aprobar la salida dejando constancia de la deuda.") : null,
     admin && t.simultaneo_con ? h("p", { class: "small texto-error" }, `Ojo: el apartamento ${t.simultaneo_con} ya tiene un trasteo aprobado en esa franja.`) : null,
     t.estado === "Aprobado" && !t.puede_iniciar && t.motivo_no_puede_iniciar ? h("p", { class: `small ${t.motivo_no_puede_iniciar.includes("paz y salvo") ? "texto-error" : "muted"}` }, t.motivo_no_puede_iniciar) : null,
     t.inicio_real ? h("p", { class: "small muted" }, `Inició ${HORA(deUtc(t.inicio_real))}${t.fin_real ? ` · terminó ${HORA(deUtc(t.fin_real))}` : ""}`) : null,
@@ -134,7 +136,7 @@ export async function render(ctx) {
   async function cargar() { datos = await api("/trasteos"); pintar(); }
   await cargar();
 
-  const texto = guardia ? "Trasteos aprobados por la administración. Verifica el horario y el paz y salvo antes de dejar pasar."
+  const texto = guardia ? "Trasteos aprobados por la administración. Verifica el horario antes de dejar pasar; si ves un aviso de saldo pendiente, no retengas bienes: avisa a la administración."
     : admin ? "Aprueba o rechaza las solicitudes. En las salidas el paz y salvo se comprueba solo."
     : "Solicita la entrada o salida de tu trasteo. La portería recibe el aviso cuando se aprueba.";
   return h("div", {}, cabecera("Trasteos", texto),

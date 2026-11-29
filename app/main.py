@@ -5,14 +5,15 @@ import logging
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import config, marca
+from app.flags import exige_modulo
 from app.routers import (
-    anuncios, arrendamientos, asamblea_acta, asamblea_votos, asambleas, asistente, auditoria, auth, comercio, dashboard, demo, documentos, emergencias, importaciones, modulos, notificaciones, paquetes, pagos_simulados, paz_y_salvo, pqrs, push, qr, reportes,
+    anuncios, arrendamientos, asamblea_acta, asamblea_votos, asambleas, asistente, auditoria, auth, comercio, dashboard, demo, documentos, emergencias, importaciones, legal, modulos, notificaciones, paquetes, pagos_simulados, paz_y_salvo, pqrs, push, qr, reportes,
     publico, sincronizacion, tecnico, trasteos, usuarios, visitantes, votaciones,
 )
 
@@ -88,21 +89,21 @@ app.include_router(usuarios.router)
 app.include_router(modulos.router)
 app.include_router(anuncios.router)
 app.include_router(qr.router)
-app.include_router(comercio.router)
+app.include_router(comercio.router, dependencies=[Depends(exige_modulo("comercio"))])
 app.include_router(visitantes.router)
 app.include_router(paquetes.router)
 app.include_router(emergencias.router)
 app.include_router(pqrs.router)
-app.include_router(asistente.router)
+app.include_router(asistente.router, dependencies=[Depends(exige_modulo("chat"))])
 app.include_router(documentos.router)
 app.include_router(notificaciones.router)
 app.include_router(reportes.router)
 app.include_router(auditoria.router)
-app.include_router(votaciones.router)
-app.include_router(asambleas.router_unidades)
-app.include_router(asambleas.router)
-app.include_router(asamblea_votos.router)
-app.include_router(asamblea_acta.router)
+app.include_router(votaciones.router, dependencies=[Depends(exige_modulo("votaciones"))])
+app.include_router(asambleas.router_unidades, dependencies=[Depends(exige_modulo("asambleas"))])
+app.include_router(asambleas.router, dependencies=[Depends(exige_modulo("asambleas"))])
+app.include_router(asamblea_votos.router, dependencies=[Depends(exige_modulo("asambleas"))])
+app.include_router(asamblea_acta.router, dependencies=[Depends(exige_modulo("asambleas"))])
 app.include_router(arrendamientos.router)
 app.include_router(push.router)
 app.include_router(sincronizacion.router)
@@ -112,6 +113,7 @@ app.include_router(importaciones.router)
 app.include_router(dashboard.router)
 app.include_router(paz_y_salvo.router)
 app.include_router(trasteos.router)
+app.include_router(legal.router)
 app.include_router(demo.router)
 app.include_router(pagos_simulados.router)
 

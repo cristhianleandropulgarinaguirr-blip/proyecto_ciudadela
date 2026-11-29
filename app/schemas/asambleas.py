@@ -145,6 +145,7 @@ class AsambleaResponse(BaseModel):
     registro_abierto: bool = False          # se calcula en la vista (no está en la tabla)
     documentos: list[DocumentoAdjuntoResponse] = []
     dias_anticipacion: int = 0              # se calcula en la vista
+    aviso_segunda: Optional[str] = None     # v5.11 · solo el administrador: la 2.ª convocatoria escrita a mano no coincide con la fecha legal (3.er día hábil, 8 p. m.)
     mi_unidad: Optional[MiUnidadResponse] = None
     morosos: Optional[list[dict]] = None       # solo el administrador
     model_config = ConfigDict(from_attributes=True)

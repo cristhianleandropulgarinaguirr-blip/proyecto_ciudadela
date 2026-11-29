@@ -27,6 +27,8 @@ VENTANA_REGISTRO = timedelta(hours=3)        # el registro de asistentes abre 3 
 TOLERANCIA_INSTALAR = timedelta(minutes=60)  # se puede instalar desde 1 hora antes de la hora citada
 UMBRAL_QUORUM = 50.0                         # más de la mitad de los coeficientes (Art. 45)
 MAX_EVENTOS_VISTA = 500
+CARGOS_SIN_PODER = ("Consejero", "Revisor fiscal")   # v5.11 · cargos que no reciben poderes (ver impedimento_apoderado)
+MINIMO_FALTANTE = 0.0001                     # lo mínimo que «falta» cuando hay exactamente 50 %: más de la mitad = un poco más que 50
 
 
 def local(d: datetime) -> datetime:
@@ -120,6 +122,33 @@ def verificar_bitacora(db: Session, asamblea_id: int) -> tuple[bool, Optional[in
 
 
 # ---------------------------------------------------------------- quórum
+def mensaje_quorum(pct: float, faltan: float, hay: bool) -> str:
+    """Frase lista para mostrar. Con exactamente 50 % explica por qué todavía NO hay quórum."""
+    if hay:
+        return "Más de la mitad de los coeficientes está presente (Art. 45, Ley 675)."
+    if abs(pct - UMBRAL_QUORUM) < 1e-9:
+        return "Hay exactamente 50 % presente: todavía NO hay quórum porque la ley exige MÁS de la mitad. Falta acreditar una unidad más."
+    return f"Faltan {faltan:g} % para superar el 50 %."
+
+
+def propietarios_distintos(db: Session, presentes: list) -> int:
+    """Cuántos PROPIETARIOS distintos hay presentes (no cuántas unidades). Un mismo dueño con varios apartamentos cuenta una sola vez
+    si su cédula está registrada en «Usuarios»; si no hay cédula se distingue por la cuenta, y si tampoco hay cuenta, por la unidad."""
+    por_unidad = reglas_unidades.residentes_por_unidad(db)
+    claves = {u.id: u.clave for u in db.query(Unidad).filter(Unidad.id.in_([p.unidad_id for p in presentes])).all()} if presentes else {}
+    dueños: set[str] = set()
+    for p in presentes:
+        residentes = por_unidad.get(claves.get(p.unidad_id, ""), [])
+        titular = next((r for r in residentes if r.documento), None) or (residentes[0] if residentes else None)
+        if titular is not None and titular.documento:
+            dueños.add(f"doc:{titular.documento}")
+        elif titular is not None:
+            dueños.add(f"usr:{titular.id}")
+        else:
+            dueños.add(f"uni:{p.unidad_id}")
+    return len(dueños)
+
+
 def quorum(db: Session, a: Asamblea) -> dict:
     """Quórum al instante. El coeficiente presente es la suma de las «fotos» tomadas al acreditar, de quienes no han salido."""
     resumen = reglas_unidades.resumen(db)
@@ -127,14 +156,22 @@ def quorum(db: Session, a: Asamblea) -> dict:
     coef_presente = round(sum(p.coeficiente_acreditado for p in presentes), 4)
     pct = round(coef_presente * 100.0 / resumen.total, 4) if resumen.total > 0 else 0.0
     con_voto = round(sum(p.coeficiente_acreditado for p in presentes if p.con_voto), 4)
+    hay = pct > UMBRAL_QUORUM          # estrictamente más de la mitad
+    if hay:
+        faltan = 0.0
+    else:
+        # Con exactamente 50 % NO hay quórum (la ley exige MÁS de la mitad) y la resta daría 0: se deja el mínimo visible para no mostrar «Faltan 0 %».
+        faltan = round(max(MINIMO_FALTANTE, UMBRAL_QUORUM - pct), 4)
     return {
         "coeficiente_total": resumen.total, "coeficiente_presente": coef_presente, "porcentaje": pct,
         "unidades_total": resumen.unidades, "unidades_presentes": len(presentes),
         "presenciales": sum(1 for p in presentes if p.modalidad_ingreso == "Presencial"),
         "virtuales": sum(1 for p in presentes if p.modalidad_ingreso == "Virtual"),
         "coeficiente_con_voto": con_voto,
-        "hay_quorum": pct > UMBRAL_QUORUM,          # estrictamente más de la mitad
-        "faltan_para_quorum": round(max(0.0, UMBRAL_QUORUM - pct), 4),
+        "propietarios_presentes": propietarios_distintos(db, presentes),   # v5.11 · personas distintas (2.ª convocatoria exige número plural)
+        "hay_quorum": hay,
+        "faltan_para_quorum": faltan,
+        "mensaje_quorum": (mensaje_quorum(pct, faltan, hay)),
         "base_completa": resumen.completo, "problema_base": resumen.problema,
     }
 
@@ -189,6 +226,29 @@ def usuario_es_personal(db: Session, usuario_id: Optional[int]) -> bool:
     from app.constantes import RolNombre
     u = db.query(Usuario).filter(Usuario.id == usuario_id).one_or_none()
     return bool(u and u.rol in (RolNombre.ADMINISTRADOR.value, RolNombre.GUARDIA.value))
+
+
+def impedimento_apoderado(db: Session, usuario_id: Optional[int], documento: Optional[str]) -> Optional[str]:
+    """Motivo por el que esa persona NO puede recibir poderes, o None si puede. Cruza por cuenta Y por cédula: así no se evade escribiendo
+    solo el nombre y la cédula sin vincular la cuenta. Bloquea al administrador y al personal (ASAMBLEA_BLOQUEA_PODER_STAFF) y a los
+    miembros del Consejo y al revisor fiscal (ASAMBLEA_BLOQUEA_PODER_CONSEJO). Es una regla prudente de conflicto de interés; el reglamento
+    de cada conjunto puede decir otra cosa y se puede apagar con esas variables si el abogado lo indica."""
+    from app.constantes import RolNombre
+    doc = normaliza_documento(documento or "")
+    q = db.query(Usuario).filter(Usuario.esta_activo.is_(True))
+    candidatos: list[Usuario] = []
+    if usuario_id:
+        u = q.filter(Usuario.id == usuario_id).one_or_none()
+        if u is not None:
+            candidatos.append(u)
+    if doc:
+        candidatos += [u for u in q.filter(Usuario.documento == doc).all() if u not in candidatos]
+    for u in candidatos:
+        if config.ASAMBLEA_BLOQUEA_PODER_STAFF and u.rol in (RolNombre.ADMINISTRADOR.value, RolNombre.GUARDIA.value):
+            return "El administrador y el personal del conjunto no pueden representar a otros propietarios."
+        if config.ASAMBLEA_BLOQUEA_PODER_CONSEJO and u.cargo_ph in CARGOS_SIN_PODER:
+            return f"Quien ejerce como «{u.cargo_ph}» no puede representar a otros propietarios (conflicto de interés)."
+    return None
 
 
 def poderes_del_apoderado(db: Session, a: Asamblea, documento: str, excluir_poder_id: Optional[int] = None) -> int:

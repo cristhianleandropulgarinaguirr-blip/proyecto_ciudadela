@@ -7,6 +7,7 @@ import { leer, registrar, pendientes, superponerVehiculos } from "../offline.js"
 import { vistaHistorial } from "./historial.js";
 import { vistaEscaner } from "./escaner.js";
 import { vistaVisitantesPorteria } from "./visitantes-porteria.js";
+import { tarjetaAvisoPrivacidad } from "./legal.js";
 
 const PLACA = /^[A-Za-z]{3}[0-9]{2}[A-Za-z0-9]$/;   // misma regla que la API: ABC123 (carro) · ABC12D (moto)
 
@@ -101,5 +102,5 @@ export async function render(ctx) {
   await mostrar("ahora");
   return h("div", {}, cabecera("Portería", "Registra la entrada y salida de vehículos, escanea QR y consulta el historial completo."),
     ctx.usuario.rol === "Guardia" ? h("a", { class: "btn cta-emergencia cta-emergencia-mini", href: "#/emergencias", "aria-label": "Teléfonos de emergencia" }, icono("telefono", 20), "Teléfonos de emergencia") : null,
-    tabs, panel);
+    tabs, panel, tarjetaAvisoPrivacidad(ctx.usuario.rol));
 }

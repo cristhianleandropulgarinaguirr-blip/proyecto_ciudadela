@@ -342,6 +342,7 @@ alembic revision --autogenerate -m "describe el cambio"   # crear una nueva tras
 - `0005` – bloque 1: `usuarios.debe_cambiar_password` y tablas `auditoria` e `intentos_login`.
 - `0004` – fase 2: tablas `codigos_qr`, `escaneos_qr` y `publicidad`. No toca datos existentes.
 - `0010` – versión 2.9: tabla `uso_asistente` (topes diarios del asistente de IA; no guarda el texto de los mensajes); en PostgreSQL con RLS activo.
+- `0028` – versión 5.11: columnas `usuarios.documento` (cédula) y `usuarios.cargo_ph` («Consejero» / «Revisor fiscal») + índice sobre `documento`. Solo agrega; reversible.
 - `0009` – versión 2.7: tabla `pagos` (comprobantes) y columna `usuarios.politica_datos_fecha`; en PostgreSQL deja `pagos` con RLS activo.
 - `0008` – seguridad en PostgreSQL/Supabase: activa RLS en todas las tablas (en SQLite no hace nada).
 - `0007` – bloque 3: tablas `notificaciones`, `pqrs` y `documentos`. No toca datos existentes.

@@ -11,7 +11,7 @@ from app.database import get_db
 from app.dependencies import get_current_user, reauth_admin, requiere_roles
 from app.models import Rol, Usuario
 from app.schemas.negocio import MensajeResponse
-from app.schemas.usuarios import CoeficienteUpdate, CoeficientesResumen, ParqueaderoUpdate, PasswordTemporalResponse, UsuarioCreateAdmin, UsuarioResponse
+from app.schemas.usuarios import CargoUpdate, CoeficienteUpdate, CoeficientesResumen, ParqueaderoUpdate, PasswordTemporalResponse, UsuarioCreateAdmin, UsuarioResponse
 from app.security import encriptar_password
 
 router = APIRouter(prefix="/usuarios", tags=["Usuarios (Administración)"])
@@ -70,6 +70,24 @@ def asignar_parqueadero(usuario_id: int, datos: ParqueaderoUpdate, db: Session =
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
     auditar(db, admin, "Asignó parqueadero", "Usuario", usuario.id, f"{usuario.nombre_completo}: {datos.parqueadero_asignado}")
     usuario.parqueadero_asignado = datos.parqueadero_asignado
+    db.commit()
+    db.refresh(usuario)
+    return usuario
+
+
+@router.patch("/{usuario_id}/cargo", response_model=UsuarioResponse, summary="Registrar la cédula y el cargo en la copropiedad",
+              description="Solo **Administrador** (confirma su contraseña). Guarda la cédula y, si aplica, el cargo («Consejero» o «Revisor fiscal»). "
+                          "Quien tiene ese cargo —igual que el administrador y el personal— **no puede recibir poderes** de otros propietarios en una asamblea, "
+                          "ni siquiera si el poder se registra escribiendo solo su cédula. `null` quita el dato.",
+              responses={404: {"description": "Usuario no encontrado"}})
+def asignar_cargo(usuario_id: int, datos: CargoUpdate, db: Session = Depends(get_db), admin: Usuario = Depends(reauth_admin)):
+    usuario = db.get(Usuario, usuario_id)
+    if usuario is None:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    antes = f"cédula {'sí' if usuario.documento else 'no'}, cargo {usuario.cargo_ph or '—'}"
+    usuario.documento, usuario.cargo_ph = datos.documento, datos.cargo_ph
+    # La cédula es dato personal: la bitácora guarda QUE se cambió, no el número.
+    auditar(db, admin, "Actualizó cédula y cargo", "Usuario", usuario.id, f"{usuario.nombre_completo}: {antes} → cédula {'sí' if usuario.documento else 'no'}, cargo {usuario.cargo_ph or '—'}")
     db.commit()
     db.refresh(usuario)
     return usuario

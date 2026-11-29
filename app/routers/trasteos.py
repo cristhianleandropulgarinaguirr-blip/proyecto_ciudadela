@@ -1,8 +1,10 @@
 # app/routers/trasteos.py
 # Flujo de trasteos (mudanzas): SOLICITUD (residente o inquilino) → VALIDACIÓN de paz y salvo → APROBACIÓN (administrador) →
 # ALERTA a la portería → INICIO y FIN registrados por el guardia.
-# Regla legal/operativa: una SALIDA de muebles solo se aprueba y se inicia si el apartamento tiene paz y salvo VIGENTE. Se vuelve a comprobar en
-# cada paso (solicitud, aprobación e inicio en portería) porque la cartera puede cambiar entre un paso y otro.
+# Regla (v5.11): por defecto la deuda ADVIERTE y no bloquea. El conjunto cobra la deuda por la vía ejecutiva, pero no puede retener los bienes de quien se muda
+# (la Corte Constitucional ha tutelado casos así). Una SALIDA de un apartamento con saldo pendiente se puede solicitar; el administrador la aprueba reconociendo la
+# deuda (queda en la auditoría) y la portería ve el aviso. Con TRASTEO_BLOQUEA_POR_MORA=1 vuelve la regla estricta: sin paz y salvo VIGENTE no se aprueba ni se inicia
+# (se comprueba en cada paso, porque la cartera puede cambiar entre uno y otro).
 import secrets
 from datetime import timedelta, timezone
 from typing import Optional
@@ -49,6 +51,10 @@ def _paz_vigente(db: Session, titular: Usuario) -> Optional[PazSalvo]:
     return None
 
 
+def _cop(valor) -> str:
+    return "$ " + f"{int(round(valor or 0)):,}".replace(",", ".")
+
+
 def _sin_deuda(titular: Usuario) -> bool:
     return bool(titular.esta_activo and titular.esta_al_dia and (titular.saldo_pendiente or 0) <= 0)
 
@@ -71,7 +77,7 @@ def _motivo_no_inicia(db: Session, t: Trasteo, titular: Usuario) -> Optional[str
         return "Todavía no es la hora acordada."
     if ahora > t.fecha_fin:
         return "La ventana del trasteo ya terminó. Pide una nueva solicitud."
-    if t.tipo == TipoTrasteo.SALIDA.value:
+    if t.tipo == TipoTrasteo.SALIDA.value and config.TRASTEO_BLOQUEA_POR_MORA:
         if t.paz_salvo_id is None or _paz_vigente(db, titular) is None:
             return "El apartamento ya no tiene paz y salvo vigente. No dejes salir el trasteo y avisa a la administración."
     return None
@@ -87,7 +93,8 @@ def _vista(db: Session, t: Trasteo, nombres: dict[int, Usuario], con_simultaneo:
         titular=titular.nombre_completo, fecha_inicio=t.fecha_inicio, fecha_fin=t.fecha_fin, empresa=t.empresa, placa=t.placa, observaciones=t.observaciones,
         paz_salvo_folio=folio(paz) if paz else None, paz_salvo_estado=estado_de(paz, titular) if paz else None, motivo=t.motivo,
         inicio_real=t.inicio_real, fin_real=t.fin_real, puede_iniciar=motivo_no is None, motivo_no_puede_iniciar=motivo_no if t.estado == EstadoTrasteo.APROBADO.value else None,
-        simultaneo_con=(otro.apartamento or "otro apartamento") if otro else None)
+        simultaneo_con=(otro.apartamento or "otro apartamento") if otro else None,
+        con_deuda=t.tipo == TipoTrasteo.SALIDA.value and t.estado in (EstadoTrasteo.PENDIENTE.value, EstadoTrasteo.APROBADO.value, EstadoTrasteo.EN_CURSO.value) and not _sin_deuda(titular))
 
 
 def _vistas(db: Session, filas: list[Trasteo], con_simultaneo: bool = False) -> list[TrasteoResponse]:
@@ -125,11 +132,15 @@ def solicitar(datos: TrasteoCreate, db: Session = Depends(get_db), actual: Usuar
     if abiertas >= MAX_TRASTEOS_ACTIVOS:
         raise HTTPException(status_code=429, detail=f"Ya tienes {abiertas} solicitudes de trasteo abiertas. Cancela una o espera a que se complete.")
     paz = None
+    con_deuda = False
     if datos.tipo == TipoTrasteo.SALIDA.value:
         if not _sin_deuda(titular):
-            raise HTTPException(status_code=400, detail="Para sacar un trasteo el apartamento debe estar al día con la administración (paz y salvo). Hoy registra saldo pendiente: ponte al día y vuelve a solicitarlo.")
-        paz = _paz_vigente(db, titular)
-        if paz is None:                  # el paz y salvo lo genera el sistema: el inquilino no necesita el permiso de «pagar» solo para mudarse
+            if config.TRASTEO_BLOQUEA_POR_MORA:
+                raise HTTPException(status_code=400, detail="Para sacar un trasteo el apartamento debe estar al día con la administración (paz y salvo). Hoy registra saldo pendiente: ponte al día y vuelve a solicitarlo.")
+            con_deuda = True             # v5.11: se puede solicitar; sin paz y salvo, y con la deuda a la vista del administrador
+        else:
+            paz = _paz_vigente(db, titular)
+        if paz is None and not con_deuda:                  # el paz y salvo lo genera el sistema: el inquilino no necesita el permiso de «pagar» solo para mudarse
             paz = PazSalvo(usuario_id=titular.id, codigo=secrets.token_urlsafe(16), destino="Trasteo", emitido_por=actual.id, fecha_emision=ahora_utc(),
                            valido_hasta=ahora_utc() + timedelta(days=config.PAZ_Y_SALVO_DIAS))
             db.add(paz)
@@ -140,7 +151,8 @@ def solicitar(datos: TrasteoCreate, db: Session = Depends(get_db), actual: Usuar
     db.add(t)
     db.flush()
     auditar(db, actual, "Solicitó un trasteo", "Trasteo", t.id, f"{t.tipo} · {t.apartamento or 'sin apto'} · {_cuando(t)}" + (f" · paz y salvo {folio(paz)}" if paz else ""))
-    notificar(db, reglas_arr.administradores(db), f"Nueva solicitud de trasteo ({t.tipo.lower()})", f"{t.apartamento or actual.nombre_completo} · {_cuando(t)}", "#/trasteos",
+    notificar(db, reglas_arr.administradores(db), f"Nueva solicitud de trasteo ({t.tipo.lower()})" + (" · CON SALDO PENDIENTE" if con_deuda else ""),
+              f"{t.apartamento or actual.nombre_completo} · {_cuando(t)}", "#/trasteos",
               requiere_gestion=True, ref_tipo="trasteo", ref_id=t.id)
     if actual.id != titular.id:
         reglas_arr.avisar_al_propietario(db, actual, "Tu inquilino solicitó un trasteo", f"{t.tipo} · {_cuando(t)}", "#/trasteos")
@@ -184,18 +196,25 @@ def aprobar(trasteo_id: int, datos: Optional[AprobarIn] = None, db: Session = De
     if _estado(t) != EstadoTrasteo.PENDIENTE.value:
         raise HTTPException(status_code=400, detail="Solo se aprueban las solicitudes pendientes y vigentes.")
     titular = _titular(db, t)
+    deuda = t.tipo == TipoTrasteo.SALIDA.value and not _sin_deuda(titular)
     if t.tipo == TipoTrasteo.SALIDA.value and _paz_vigente(db, titular) is None:
-        raise HTTPException(status_code=400, detail="El apartamento no tiene paz y salvo vigente (registra saldo pendiente o el certificado se revocó). No se puede aprobar la salida.")
+        if config.TRASTEO_BLOQUEA_POR_MORA:
+            raise HTTPException(status_code=400, detail="El apartamento no tiene paz y salvo vigente (registra saldo pendiente o el certificado se revocó). No se puede aprobar la salida.")
+        if deuda and not (datos and datos.reconocer_deuda):
+            raise HTTPException(status_code=409, detail=f"El apartamento tiene saldo pendiente ({_cop(titular.saldo_pendiente)}). Puedes aprobar la salida dejando constancia de la deuda: "
+                                                        "el conjunto cobra por la vía ejecutiva, pero no puede retener los bienes de quien se muda.")
     otro = _simultaneo(db, t)
     if otro is not None and not (datos and datos.permitir_simultaneo):
         raise HTTPException(status_code=409, detail=f"Ya hay un trasteo aprobado en ese horario ({otro.apartamento or 'otro apartamento'}). Cambia la hora o aprueba de todas formas.")
     t.estado, t.decidido_por, t.fecha_decision = EstadoTrasteo.APROBADO.value, admin.id, ahora_utc()
-    auditar(db, admin, "Aprobó un trasteo", "Trasteo", t.id, f"{t.tipo} · {t.apartamento or 'sin apto'} · {_cuando(t)}")
+    auditar(db, admin, "Aprobó un trasteo", "Trasteo", t.id, f"{t.tipo} · {t.apartamento or 'sin apto'} · {_cuando(t)}"
+            + (f" · CON SALDO PENDIENTE de {_cop(titular.saldo_pendiente)}: salida autorizada sin retener bienes; el cobro sigue por la vía ejecutiva" if deuda else ""))
     marcar_gestionadas(db, "trasteo", t.id)
     interesados = {u.id: u for u in (db.get(Usuario, t.solicitante_id), titular)}
     notificar(db, list(interesados.values()), "Tu trasteo fue aprobado", f"{t.tipo} · {_cuando(t)}. Avisamos a la portería.", "#/trasteos")
     notificar(db, _guardias(db), f"Trasteo aprobado: {t.apartamento or 'apartamento'} ({t.tipo.lower()})",
-              f"{_cuando(t)}" + (f" · {t.empresa}" if t.empresa else "") + (f" · placa {t.placa}" if t.placa else ""), "#/trasteos")
+              f"{_cuando(t)}" + (f" · {t.empresa}" if t.empresa else "") + (f" · placa {t.placa}" if t.placa else "")
+              + (" · Tiene saldo pendiente, pero la administración autorizó la salida: no se retienen bienes." if deuda else ""), "#/trasteos")
     db.commit()
     db.refresh(t)
     return _vistas(db, [t])[0]

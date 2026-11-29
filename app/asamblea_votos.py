@@ -83,10 +83,14 @@ def motivo_bloqueo_70(a: Asamblea, mayoria: str) -> Optional[str]:
 
 # ---------------------------------------------------------------- quórum de la pregunta
 def quorum_suficiente(a: Asamblea, q: dict) -> tuple[bool, Optional[str]]:
-    """Para deliberar y decidir: 1.ª convocatoria → más del 50 % de los coeficientes; 2.ª → número plural de propietarios (2 o más unidades)."""
+    """Para deliberar y decidir: 1.ª convocatoria → más del 50 % de los coeficientes; 2.ª → número plural de propietarios (2 o más personas distintas)."""
     if a.convocatoria_numero == 2:
-        if q["unidades_presentes"] < 2:
-            return False, "En segunda convocatoria se necesita un número plural de propietarios: hay menos de 2 unidades presentes."
+        # v5.11 · se cuentan PROPIETARIOS distintos, no unidades: un solo dueño con 3 apartamentos no es «pluralidad».
+        duenos = q.get("propietarios_presentes", q["unidades_presentes"])
+        if duenos < 2:
+            return False, ("En segunda convocatoria se necesita un número plural de propietarios: hay menos de 2 propietarios distintos presentes "
+                           f"({q['unidades_presentes']} unidad(es) acreditada(s)). Si un mismo dueño tiene varios apartamentos cuenta una sola vez; "
+                           "registra su cédula en «Usuarios» para que el sistema lo reconozca.")
         return True, None
     if not q["hay_quorum"]:
         return False, f"No hay quórum: hay {q['porcentaje']:g} % y se necesita más del 50 % del coeficiente."

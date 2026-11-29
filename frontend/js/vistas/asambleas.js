@@ -54,7 +54,7 @@ function tarjetaQuorum(id, { ms = 10000 } = {}) {
         h("div", { class: "asm-medidor", role: "img", "aria-label": `Quórum ${pc(q.porcentaje)} por ciento` },
           h("i", { class: ok ? "ok" : "", style: `width:${Math.min(100, q.porcentaje)}%` }), h("span", { class: "marca-50", title: "50 %" })),
         h("p", { class: "asm-pct" }, `${pc(q.porcentaje)} %`, h("small", {}, ` del coeficiente · ${q.unidades_presentes} de ${q.unidades_total} unidades`)),
-        h("p", { class: "small muted" }, (ok ? "Más de la mitad de los coeficientes está presente (Art. 45, Ley 675)." : `Faltan ${pc(q.faltan_para_quorum)} % para superar el 50 %.`)
+        h("p", { class: "small muted" }, (q.mensaje_quorum ?? (ok ? "Más de la mitad de los coeficientes está presente (Art. 45, Ley 675)." : `Faltan ${pc(q.faltan_para_quorum)} % para superar el 50 %.`))
           + (q.virtuales ? ` ${q.presenciales} presencial(es) y ${q.virtuales} virtual(es).` : "")),
         !q.base_completa ? h("p", { class: "small texto-error" }, q.problema_base) : null);
     } catch (e) { caja.replaceChildren(h("p", { class: "small muted" }, e.message)); }
@@ -83,7 +83,7 @@ function pantallaGrande(a) {
         h("p", { class: "asm-pantalla-tit" }, q.titulo),
         h("div", { class: "asm-pantalla-pct" }, `${pc(q.porcentaje)} %`),
         h("div", { class: "asm-medidor grande" }, h("i", { class: q.hay_quorum ? "ok" : "", style: `width:${Math.min(100, q.porcentaje)}%` }), h("span", { class: "marca-50", title: "50 %" })),
-        h("p", { class: `asm-pantalla-estado ${q.hay_quorum ? "ok" : ""}` }, q.hay_quorum ? "HAY QUÓRUM" : `FALTA ${pc(q.faltan_para_quorum)} % PARA EL QUÓRUM`),
+        h("p", { class: `asm-pantalla-estado ${q.hay_quorum ? "ok" : ""}` }, q.hay_quorum ? "HAY QUÓRUM" : (Math.abs(q.porcentaje - 50) < 0.0001 ? "50 %: FALTA UNA UNIDAD MÁS (SE NECESITA MÁS DE LA MITAD)" : `FALTA ${pc(q.faltan_para_quorum)} % PARA EL QUÓRUM`)),
         h("p", { class: "asm-pantalla-sub" }, `${q.unidades_presentes} de ${q.unidades_total} unidades presentes` + (q.virtuales ? ` · ${q.virtuales} virtuales` : "")),
         h("p", { class: "asm-pantalla-sub" }, q.estado === "En sesión" ? `Asamblea en sesión · ${q.convocatoria_numero}.ª convocatoria` : q.estado));
     } catch { /* se reintenta en el próximo ciclo */ }
@@ -556,6 +556,7 @@ function bloqueInfo(a) {
     h("p", { class: "muted" }, `${a.tipo} · ${a.modalidad}`),
     h("p", {}, icono("calendario", 16), " ", h("b", {}, "Primera convocatoria: "), largo(a.fecha_sesion)),
     h("p", {}, icono("reloj", 16), " ", h("b", {}, "Segunda convocatoria: "), largo(a.fecha_segunda), h("span", { class: "small muted" }, " · se delibera con cualquier número plural de propietarios (Art. 41).")),
+    a.aviso_segunda ? h("p", { class: "small texto-error", role: "alert" }, a.aviso_segunda) : null,
     a.lugar ? h("p", {}, icono("lugar", 16), " ", h("b", {}, "Lugar: "), a.lugar) : null,
     a.url_videollamada ? h("p", {}, icono("pantalla", 16), " ", h("b", {}, "Videollamada: "), h("a", { href: a.url_videollamada, target: "_blank", rel: "noopener noreferrer" }, "Abrir enlace")) : null,
     a.instrucciones_virtual ? h("p", { class: "small muted" }, a.instrucciones_virtual) : null,

@@ -1,7 +1,7 @@
 # app/schemas/usuarios.py
 # Schemas = reglas de validación de lo que entra y sale por la API (no tocan la BD).
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
@@ -81,6 +81,8 @@ class UsuarioResponse(UsuarioBase):
     debe_cambiar_password: bool = False
     politica_aceptada: bool = False   # ¿ya aceptó la política de tratamiento de datos?
     delegaciones: list[str] = []      # solo inquilinos: lo que su propietario le dejó hacer ("pagar", "votar")
+    documento: Optional[str] = None   # v5.11 · cédula (solo la ve el administrador y el propio usuario)
+    cargo_ph: Optional[str] = None    # v5.11 · «Consejero» o «Revisor fiscal»: no pueden recibir poderes de otros propietarios
 
     model_config = ConfigDict(from_attributes=True, json_schema_extra={"example": {
         "id": 1,
@@ -112,6 +114,22 @@ class TokenResponse(BaseModel):
 
 class ParqueaderoUpdate(BaseModel):
     parqueadero_asignado: str = Field(..., min_length=1, max_length=20, examples=["P-202"])
+
+
+class CargoUpdate(BaseModel):
+    """Cédula y cargo en la copropiedad. Con la cédula el sistema reconoce a quien recibe un poder aunque lo registren sin vincular su cuenta."""
+    documento: Optional[str] = Field(default=None, max_length=30, description="Cédula; null la quita.", examples=["1032456789"])
+    cargo_ph: Optional[Literal["Consejero", "Revisor fiscal"]] = Field(default=None, description="null = sin cargo.")
+
+    @field_validator("documento")
+    @classmethod
+    def _documento(cls, v: Optional[str]) -> Optional[str]:
+        if v is None or not v.strip():
+            return None
+        limpio = "".join(c for c in v if c.isalnum()).upper()
+        if not 5 <= len(limpio) <= 30:
+            raise ValueError("La cédula debe tener entre 5 y 30 letras o números.")
+        return limpio
 
 
 class CoeficienteUpdate(BaseModel):

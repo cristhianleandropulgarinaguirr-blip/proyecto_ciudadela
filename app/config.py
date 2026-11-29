@@ -155,6 +155,13 @@ def _decimal(nombre: str):
 
 CONJUNTO_NOMBRE = os.getenv("CONJUNTO_NOMBRE", "").strip() or "Ciudadela Digital"
 CONJUNTO_DIRECCION = os.getenv("CONJUNTO_DIRECCION", "").strip()
+# v5.11 · Quién es el RESPONSABLE del tratamiento de datos personales (Ley 1581 de 2012): la copropiedad, no el proveedor del software.
+# Estos datos salen en la política que ve cada usuario y en el aviso de privacidad de la portería.
+CONJUNTO_RAZON_SOCIAL = os.getenv("CONJUNTO_RAZON_SOCIAL", "").strip()          # ej. «Conjunto Residencial Ciudadela Etapa 1 P.H.»
+CONJUNTO_NIT = os.getenv("CONJUNTO_NIT", "").strip()                            # ej. «901.234.567-8»
+CONJUNTO_CORREO_DATOS = os.getenv("CONJUNTO_CORREO_DATOS", "").strip()          # correo para ejercer derechos (consultas y reclamos de datos)
+CONJUNTO_TELEFONO = os.getenv("CONJUNTO_TELEFONO", "").strip()
+POLITICA_DATOS_URL = os.getenv("POLITICA_DATOS_URL", "").strip()                # enlace al documento completo de la Política de Tratamiento de Información (PDF)
 CONJUNTO_LATITUD = _decimal("CONJUNTO_LATITUD")
 CONJUNTO_LONGITUD = _decimal("CONJUNTO_LONGITUD")
 
@@ -216,6 +223,10 @@ ASAMBLEA_MAX_PODERES = _entero("ASAMBLEA_MAX_PODERES", 2) or 2                  
 ASAMBLEA_SABADO_HABIL = os.getenv("ASAMBLEA_SABADO_HABIL", "0").strip() in ("1", "true", "True", "si", "sí")   # ¿el sábado cuenta como día hábil para la 2.ª convocatoria?
 ASAMBLEA_EXIGE_FINANCIEROS = os.getenv("ASAMBLEA_EXIGE_FINANCIEROS", "1").strip() not in ("0", "false", "False", "no")   # asamblea ordinaria: exige adjuntar estados financieros
 ASAMBLEA_BLOQUEA_PODER_STAFF = os.getenv("ASAMBLEA_BLOQUEA_PODER_STAFF", "1").strip() not in ("0", "false", "False", "no")   # el administrador y el personal no reciben poderes
+ASAMBLEA_BLOQUEA_PODER_CONSEJO = os.getenv("ASAMBLEA_BLOQUEA_PODER_CONSEJO", "1").strip() not in ("0", "false", "False", "no")   # v5.11 · el Consejo y el revisor fiscal no reciben poderes
+# v5.11 · Trasteos con deuda. En Colombia el conjunto cobra la deuda por la vía ejecutiva, pero NO puede retener los bienes de quien se muda (hay tutelas que lo han
+# ordenado así). Por eso, por defecto la mora solo ADVIERTE y la salida queda con constancia. Pon TRASTEO_BLOQUEA_POR_MORA=1 solo si tu abogado lo indica.
+TRASTEO_BLOQUEA_POR_MORA = os.getenv("TRASTEO_BLOQUEA_POR_MORA", "0").strip() in ("1", "true", "True", "si", "sí")
 
 # Versión 5.2 — votaciones dentro de la asamblea. Son decisiones PRUDENTES que debe validar un abogado de propiedad horizontal; si tu reglamento dice otra cosa, manda el reglamento.
 def _si(nombre: str, defecto: str = "1") -> bool:
@@ -229,3 +240,15 @@ ASAMBLEA_BLOQUEA_70_SEGUNDA = _si("ASAMBLEA_BLOQUEA_70_SEGUNDA")     # ídem cua
 
 # --- V5.4 · acta de la asamblea (Art. 47, Ley 675 de 2001)
 ASAMBLEA_ACTA_DIAS_HABILES = _entero("ASAMBLEA_ACTA_DIAS_HABILES", 20) or 20      # días hábiles, desde la fecha de la reunión, para poner el acta a disposición de los propietarios
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# v5.11 · MÓDULOS POR CONJUNTO (interruptores). Todos vienen ENCENDIDOS: si no tocas nada, la app es exactamente la de siempre.
+# Para un conjunto que solo necesita lo básico (portería, paquetes, cartera, reservas, PQRS) apaga el resto con «0» en las variables de entorno:
+# el menú no lo muestra, el navegador no descarga su código y la API responde 404. No se borra nada: se vuelve a encender cuando se quiera.
+MODULO_ASAMBLEAS = _si("MODULO_ASAMBLEAS", "1")      # asambleas, poderes, quórum, votaciones de asamblea y actas
+MODULO_VOTACIONES = _si("MODULO_VOTACIONES", "1")    # votaciones simples entre residentes
+MODULO_COMERCIO = _si("MODULO_COMERCIO", "1")        # clasificados / comercio interno
+MODULO_CHAT = _si("MODULO_CHAT", "1")                # asistente de chat (con IA o en modo básico)
+MODULO_VOZ = _si("MODULO_VOZ", "1")                  # dictado por voz (solo navegador)
+MODULO_IDIOMA = _si("MODULO_IDIOMA", "1")            # cambio de idioma a inglés (solo navegador)

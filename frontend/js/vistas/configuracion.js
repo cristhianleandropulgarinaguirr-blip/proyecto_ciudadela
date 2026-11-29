@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { marca } from "../marca.js";
 import { activarPush, desactivarPush, estadoPush, probarPush } from "../push.js";
 import { modalCambiarClave } from "./clave.js";
+import { tarjetaAvisoPrivacidad } from "./legal.js";
 import { idioma, cambiarIdioma } from "../i18n.js";
 import { alCambiarInstalacion, ayudaInstalar, instalar, puedeInstalar, yaInstalada } from "../instalar.js";
 
@@ -209,6 +210,7 @@ export async function render(ctx) {
           segmentado([["normal", "Normal"], ["grande", "Grande"]], p.texto, (v) => T().establecerPref("texto", v)))),
 
       u.rol === "Administrador" ? tarjetaDosPasos() : null,
+      u.rol === "Administrador" ? tarjetaAvisoPrivacidad(u.rol) : null,
       tarjetaDispositivos(),
 
       h("section", { class: "card" },

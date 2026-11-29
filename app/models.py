@@ -55,6 +55,11 @@ class Usuario(Base):
     debe_cambiar_password = Column(Boolean, default=False, nullable=False)
     politica_datos_fecha = Column(DateTime, nullable=True)   # cuándo aceptó la política de tratamiento de datos
 
+    # v5.11 · identificación y cargo en la copropiedad. Sirven para que un poder de asamblea NO pueda recibirlo quien no debe
+    # (administrador, personal, miembros del Consejo, revisor fiscal), aunque lo registren escribiendo solo su cédula.
+    documento = Column(String(30), nullable=True, index=True)    # cédula, normalizada (solo letras y números, en mayúscula)
+    cargo_ph = Column(String(20), nullable=True)                 # None | «Consejero» | «Revisor fiscal»
+
     # v5.3 · verificación en dos pasos (TOTP). El secreto va CIFRADO (app/totp.py); los códigos de recuperación, solo como hash.
     totp_secreto = Column(String, nullable=True)
     totp_activo = Column(Boolean, default=False, nullable=False, server_default=text("false"))

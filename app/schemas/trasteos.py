@@ -51,6 +51,7 @@ class TrasteoCreate(BaseModel):
 
 class AprobarIn(BaseModel):
     permitir_simultaneo: bool = Field(default=False, description="Aprobar aunque ya haya otro trasteo aprobado en el mismo horario")
+    reconocer_deuda: bool = Field(default=False, description="Aprobar una SALIDA aunque el apartamento tenga saldo pendiente. Queda constancia de la deuda; no se retienen bienes.")
 
 
 class MotivoIn(BaseModel):
@@ -81,4 +82,5 @@ class TrasteoResponse(BaseModel):
     fin_real: Optional[datetime] = None
     puede_iniciar: bool = False                   # para la portería: ¿se puede registrar el inicio ahora?
     motivo_no_puede_iniciar: Optional[str] = None
+    con_deuda: bool = False                       # v5.11 · Salida de un apartamento con saldo pendiente (aviso para el administrador y la portería)
     simultaneo_con: Optional[str] = None          # apartamento de otro trasteo ya aprobado en el mismo horario (aviso para el administrador)

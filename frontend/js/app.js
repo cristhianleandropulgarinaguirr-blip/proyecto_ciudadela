@@ -22,8 +22,8 @@ const RUTAS = [
   { id: "reservas", texto: "Reservas", icono: "m_reservas", roles: [A, R, G, I], cargar: () => import("./vistas/reservas.js") },
   { id: "paquetes", texto: { [R]: "Mis paquetes", [I]: "Mis paquetes", otro: "Paquetes" }, icono: "m_paquetes", roles: [A, R, G, I], cargar: () => import("./vistas/paquetes.js") },
   { id: "cartera", texto: { [R]: "Mis pagos", [I]: "Pagos del apartamento", otro: "Cartera" }, icono: "m_cartera", roles: [A, R, I], delegado: "pagar", cargar: () => import("./vistas/cartera.js") },
-  { id: "votaciones", texto: "Votaciones", icono: "m_votaciones", roles: [A, R, I], delegado: "votar", cargar: () => import("./vistas/votaciones.js") },
-  { id: "asambleas", texto: "Asambleas", icono: "m_asambleas", roles: [A, R, G], cargar: () => import("./vistas/asambleas.js") },   // v4.6
+  { id: "votaciones", texto: "Votaciones", icono: "m_votaciones", roles: [A, R, I], delegado: "votar", requiere: "votaciones", cargar: () => import("./vistas/votaciones.js") },
+  { id: "asambleas", texto: "Asambleas", icono: "m_asambleas", roles: [A, R, G], requiere: "asambleas", cargar: () => import("./vistas/asambleas.js") },   // v4.6
   { id: "visitas", texto: { [R]: "Mis visitas", [I]: "Mis visitas", otro: "Visitas" }, icono: "m_visitas", roles: [A, R, I], cargar: () => import("./vistas/visitas.js") },
   { id: "inquilinos", texto: { [A]: "Arrendamientos", otro: "Mis inquilinos" }, icono: "m_inquilinos", roles: [A, R], cargar: () => import("./vistas/inquilinos.js") },
   { id: "trasteos", texto: "Trasteos", icono: "m_trasteos", roles: [A, R, G, I], cargar: () => import("./vistas/trasteos.js") },
@@ -31,7 +31,7 @@ const RUTAS = [
   { id: "mantenimiento", texto: { [R]: "Reportar un daño", [I]: "Reportar un daño", otro: "Daños" }, icono: "m_mantenimiento", roles: [A, R, I], cargar: () => import("./vistas/mantenimiento.js") },
   { id: "pqrs", texto: { [R]: "Quejas y sugerencias", [I]: "Quejas y sugerencias", otro: "PQRS" }, icono: "m_pqrs", roles: [A, R, I], cargar: () => import("./vistas/pqrs.js") },
   { id: "anuncios", texto: "Cartelera", icono: "m_anuncios", roles: [A, R, G, I], cargar: () => import("./vistas/anuncios.js") },
-  { id: "comercio", texto: "Comercio", icono: "m_comercio", roles: [A, R, I], cargar: () => import("./vistas/comercio.js") },
+  { id: "comercio", texto: "Comercio", icono: "m_comercio", roles: [A, R, I], requiere: "comercio", cargar: () => import("./vistas/comercio.js") },
   { id: "documentos", texto: "Documentos", icono: "m_documentos", roles: [A, R, G, I], cargar: () => import("./vistas/documentos.js") },
   { id: "emergencias", texto: "Emergencias", icono: "m_emergencias", roles: [A, R, G, I], cargar: () => import("./vistas/emergencias.js") },
   { id: "indicadores", texto: "Indicadores", icono: "m_indicadores", roles: [A], cargar: () => import("./vistas/indicadores.js") },
@@ -48,7 +48,7 @@ const etiquetaCorta = (r, rol) => { const c = CORTA[r.id]; return c === undefine
 
 // Barra inferior del celular: máximo 5 botones (4 + «Más»). Lo demás vive en «Más», con botones grandes.
 // ¿Esta ruta es para este usuario? Además del rol: al inquilino solo se le muestran Cartera y Votaciones si su propietario se las delegó.
-const permitida = (r, u) => r.roles.includes(u?.rol) && (!r.requiere || marca[r.requiere]) && (u?.rol !== I || !r.delegado || (u.delegaciones ?? []).includes(r.delegado));
+const permitida = (r, u) => r.roles.includes(u?.rol) && (!r.requiere || marca.modulos?.[r.requiere] !== false) && (u?.rol !== I || !r.delegado || (u.delegaciones ?? []).includes(r.delegado));
 
 const BARRA = {
   [R]: ["resumen", "reservas", "paquetes", "cartera"],
@@ -72,7 +72,7 @@ const borrarPerfil = () => { try { localStorage.removeItem(PERFIL); } catch { /*
 // Chat «Ciudabot» (v3.2): se descarga con la app ya abierta (en un momento libre) para no retrasar el arranque.
 let chatMod = null;
 function iniciarChat() {
-  if (!usuario) return;                                        // v4.4: todos los roles tienen asistente (el del guardia habla de portería)
+  if (!usuario || marca.modulos?.chat === false) return;       // v4.4: todos los roles tienen asistente (el del guardia habla de portería) · v5.11: salvo que el conjunto lo apague
   const montar = () => import("./chat.js").then((m) => { chatMod = m; if (usuario) m.montarChat(usuario); }).catch(() => {});
   (window.requestIdleCallback ?? ((f) => setTimeout(f, 600)))(montar);
 }
@@ -323,4 +323,4 @@ navigator.serviceWorker?.addEventListener("message", (e) => {
 registrarServiceWorker();
 addEventListener("hashchange", navegar);
 // v5.8 · primero el idioma (en inglés carga el diccionario) y recién después se pinta la primera pantalla: nunca se ve un destello en español.
-iniciarIdioma().then(() => { iniciarVoz(); sesion.posible ? arrancar() : mostrarLogin(); });          // v5.8 · el micrófono se pone solo en los campos de redacción
+(marca.modulos?.idioma === false ? Promise.resolve() : iniciarIdioma()).then(() => { if (marca.modulos?.voz !== false) iniciarVoz(); sesion.posible ? arrancar() : mostrarLogin(); });          // v5.8 · el micrófono se pone solo en los campos de redacción
