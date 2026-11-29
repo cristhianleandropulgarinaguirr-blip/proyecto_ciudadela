@@ -125,8 +125,34 @@ def _error_http(codigo: int) -> IAError:
     return IAError("El asistente no está disponible en este momento. Puedes usar el formulario normal.", 503)
 
 
+def _llamar_gemini(cliente: httpx.Client, modelo: str, sistema: str, usuario: str, esquema: Optional[dict]) -> httpx.Response:
+    generacion = {"responseMimeType": "application/json", "maxOutputTokens": 2048}     # holgura: en Gemini 3 el «pensamiento» también gasta tokens
+    if modelo.startswith("gemini-3"):
+        # Google recomienda no tocar la temperatura en Gemini 3 y controlar la velocidad con el nivel de pensamiento.
+        if config.IA_PENSAMIENTO in NIVELES_PENSAMIENTO:
+            generacion["thinkingConfig"] = {"thinkingLevel": config.IA_PENSAMIENTO.upper()}
+    else:
+        generacion["temperature"] = 0.2
+    if esquema:
+        generacion["responseSchema"] = esquema
+    cuerpo = {
+        "systemInstruction": {"parts": [{"text": sistema}]},
+        "contents": [{"role": "user", "parts": [{"text": usuario}]}],
+        "generationConfig": generacion,
+    }
+    return cliente.post(f"{URL_GEMINI}/models/{modelo}:generateContent", json=cuerpo, headers={"x-goog-api-key": config.IA_API_KEY})
+
+
+def _modelos_gemini() -> list[str]:
+    """El modelo configurado primero y después los de respaldo (sin repetir)."""
+    principal = config.IA_MODELO or MODELOS_POR_DEFECTO["gemini"]
+    return list(dict.fromkeys([principal, *config.IA_MODELOS_RESPALDO]))
+
+
 def generar_json(sistema: str, usuario: str, esquema_gemini: Optional[dict] = None, *, cliente: Optional[httpx.Client] = None) -> dict:
-    """Pide una respuesta JSON al proveedor configurado. Lanza IAError (con mensaje apto para el usuario) si algo falla."""
+    """Pide una respuesta JSON al proveedor configurado. Lanza IAError (con mensaje apto para el usuario) si algo falla.
+    v5.9 · En Gemini, antes de rendirse: si el esquema es rechazado (400) reintenta el MISMO modelo sin esquema, y si el modelo no existe (404),
+    está saturado (429/5xx) o tarda demasiado, prueba el siguiente de IA_MODELOS_RESPALDO."""
     if not disponible():
         raise IAError("El asistente no está activado en este servidor. Puedes usar el formulario normal.", 503)
     proveedor = config.PROVEEDOR_IA
@@ -135,21 +161,24 @@ def generar_json(sistema: str, usuario: str, esquema_gemini: Optional[dict] = No
     cliente = cliente or httpx.Client(timeout=config.IA_TIMEOUT_SEGUNDOS)
     try:
         if proveedor == "gemini":
-            generacion = {"responseMimeType": "application/json", "maxOutputTokens": 2048}     # holgura: en Gemini 3 el «pensamiento» también gasta tokens
-            if modelo.startswith("gemini-3"):
-                # Google recomienda no tocar la temperatura en Gemini 3 y controlar la velocidad con el nivel de pensamiento.
-                if config.IA_PENSAMIENTO in NIVELES_PENSAMIENTO:
-                    generacion["thinkingConfig"] = {"thinkingLevel": config.IA_PENSAMIENTO.upper()}
-            else:
-                generacion["temperature"] = 0.2
-            if esquema_gemini:
-                generacion["responseSchema"] = esquema_gemini
-            cuerpo = {
-                "systemInstruction": {"parts": [{"text": sistema}]},
-                "contents": [{"role": "user", "parts": [{"text": usuario}]}],
-                "generationConfig": generacion,
-            }
-            res = cliente.post(f"{URL_GEMINI}/models/{modelo}:generateContent", json=cuerpo, headers={"x-goog-api-key": config.IA_API_KEY})
+            res, fallo = None, None
+            for m in _modelos_gemini():
+                try:
+                    res = _llamar_gemini(cliente, m, sistema, usuario, esquema_gemini)
+                    if res.status_code == 400 and esquema_gemini:
+                        logger.warning("Gemini (%s) rechazó el esquema (HTTP 400); se reintenta sin esquema", m)
+                        res = _llamar_gemini(cliente, m, sistema, usuario, None)
+                except (httpx.TimeoutException, httpx.HTTPError) as e:
+                    fallo = e
+                    logger.warning("Gemini (%s) no respondió (%s); se prueba el siguiente modelo", m, type(e).__name__)
+                    res = None
+                    continue
+                fallo = None
+                if res.status_code == 200 or res.status_code not in (404, 429, 500, 502, 503, 504):
+                    break
+                logger.warning("Gemini (%s) respondió HTTP %s; se prueba el siguiente modelo", m, res.status_code)
+            if res is None and fallo is not None:
+                raise fallo
         else:
             base = URL_GROQ if proveedor == "groq" else config.IA_URL_BASE
             cuerpo = {"model": modelo, "temperature": 0.2, "max_tokens": 900, "response_format": {"type": "json_object"},

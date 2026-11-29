@@ -340,7 +340,12 @@ def chat(datos: MensajeChat, db: Session = Depends(get_db), usuario: Usuario = D
     stats = chat_datos.estadisticas(db)
     info = chat_datos.info_conjunto(db)
 
-    def basico(prefijo: str = "") -> RespuestaChat:
+    def basico(prefijo: str = "", motivo: Optional[str] = None) -> RespuestaChat:
+        r = _basico(prefijo)
+        r.aviso_ia = motivo
+        return r
+
+    def _basico(prefijo: str) -> RespuestaChat:
         pedido = chat_consultas.detectar(texto, usuario.rol)               # v5.7 · sin IA el administrador igual obtiene sus datos (el servidor reconoce las preguntas más comunes)
         if pedido and (res := chat_consultas.ejecutar(db, usuario, *pedido)) is not None:
             return _con_tabla(db, usuario, perfil, res, (prefijo + res.resumen_basico).strip(), "basico")
@@ -364,8 +369,10 @@ def chat(datos: MensajeChat, db: Session = Depends(get_db), usuario: Usuario = D
                + f"<conversacion>\n{conversacion}\n</conversacion>\n<pregunta_actual>\n{ia.ocultar_datos_personales(texto)}\n</pregunta_actual>")
     try:
         salida = SalidaChat.model_validate(ia.generar_json(SISTEMA_CHAT, entrada, ESQUEMA_CHAT))
-    except (ia.IAError, ValidationError):
-        return basico()                                                       # si la IA falla, la persona igual recibe su respuesta
+    except ia.IAError as e:
+        return basico(motivo=e.mensaje)                                       # si la IA falla, la persona igual recibe su respuesta... y se le dice POR QUÉ no fue la IA
+    except ValidationError:
+        return basico(motivo="La IA respondió en un formato que no pude usar. Intenta de nuevo.")
     if salida.consulta:                                                       # v5.7 · la IA eligió una consulta: SOLO se ejecuta si existe y el rol de la sesión puede hacerla
         res = chat_consultas.ejecutar(db, usuario, salida.consulta, salida.parametros)
         if res is not None:
@@ -373,7 +380,7 @@ def chat(datos: MensajeChat, db: Session = Depends(get_db), usuario: Usuario = D
             return _con_tabla(db, usuario, perfil, res, analisis, "ia", sugs or None)
     respuesta, _ = ia.limpiar_salida(salida.respuesta, 900)
     if len(respuesta) < 2:
-        return basico()
+        return basico(motivo="La IA respondió vacío. Intenta de nuevo.")
 
     zona = chat_datos.normalizar_zona(salida.zona)
     sugerencias: list[str] = []

@@ -392,8 +392,9 @@ a { color: inherit; }
 .switch input:disabled + i { opacity: .5; }
 
 /* ---------- Reservas: zonas ---------- */
-.zonas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+.zonas { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; margin-bottom: 1rem; }   /* v5.9.1: tantas columnas como quepan con 136 px mínimos (en inglés «Community Hall» se salía) */
 .zona { position: relative; text-align: left; padding: .8rem; border-radius: var(--r); border: 1.5px solid var(--linea); background: var(--superficie); transition: all .25s var(--ease); }
+.zona b, .zona span { overflow-wrap: anywhere; min-width: 0; }
 .zona b { display: block; font-family: var(--f-display); font-size: 1.02rem; font-weight: 600; }
 .zona span { font-size: .78rem; color: var(--tinta-2); }
 .zona:hover { border-color: var(--bosque-2); transform: translateY(-2px); }
@@ -426,7 +427,7 @@ a { color: inherit; }
 .foto-acciones .btn { flex: 1 1 130px; }
 .foto-acciones .btn svg { width: 18px; height: 18px; }
 .drop img { max-height: 160px; border-radius: 10px; object-fit: cover; }
-.danios { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.danios { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }   /* v5.9: tantas columnas como quepan con 280 px mínimos */
 .danio { overflow: hidden; padding: 0; display: flex; flex-direction: column; transition: transform .25s var(--ease), box-shadow .25s; }
 .danio:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
 .danio .foto { aspect-ratio: 16 / 9; background: var(--bosque-100); display: grid; place-items: center; color: var(--bosque-2); border: 0; padding: 0; width: 100%; overflow: hidden; }
@@ -504,7 +505,6 @@ button.paso:not(:disabled):hover i { transform: scale(1.3); }
    BREAKPOINTS (mobile-first)
    ========================================================================== */
 @media (min-width: 480px) {
-  .zonas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .usuario-chip .datos { display: block; }
   .fila-campos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
@@ -512,7 +512,6 @@ button.paso:not(:disabled):hover i { transform: scale(1.3); }
 @media (min-width: 640px) {
   .main { padding-left: 1.5rem; padding-right: 1.5rem; }
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .danios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .barra { flex-direction: row; align-items: center; justify-content: space-between; }
   .barra .buscador { max-width: 340px; }
   .modal { max-width: 520px; margin: auto; border-radius: var(--r-lg); }
@@ -555,7 +554,6 @@ button.paso:not(:disabled):hover i { transform: scale(1.3); }
   .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   .grid.lados { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); align-items: start; }
   .grid.lados .sticky { position: sticky; top: 1.5rem; }
-  .danios { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #toasts { bottom: 1.5rem; }
 }
 
@@ -566,7 +564,6 @@ button.paso:not(:disabled):hover i { transform: scale(1.3); }
 /* Celulares muy pequeños y modo horizontal bajo */
 @media (max-width: 359px) {
   .kpis { grid-template-columns: minmax(0, 1fr); }
-  .zonas { grid-template-columns: minmax(0, 1fr); }
   .nav a { flex-basis: 56px; font-size: .62rem; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
@@ -1846,3 +1843,15 @@ html[data-modo-demo]::after {
 .voz-btn.escuchando { background: var(--arcilla); color: var(--sobre-arcilla); animation: voz-pulso 1.3s ease-out infinite; }
 @keyframes voz-pulso { 0% { box-shadow: 0 0 0 0 rgba(200, 80, 60, .5); } 70% { box-shadow: 0 0 0 11px rgba(200, 80, 60, 0); } 100% { box-shadow: 0 0 0 0 rgba(200, 80, 60, 0); } }
 @media (prefers-reduced-motion: reduce) { .voz-btn.escuchando { animation: none; outline: 3px solid var(--arcilla); outline-offset: 2px; } }
+
+
+/* ---------- v5.9 · Daños: pasos legibles y etiqueta de textarea que no se monta sobre el texto ---------- */
+.paso { min-height: 0; padding: .2rem 0; }
+.paso::before { top: 14px; }
+.paso-actual { margin: .1rem 0 0; font-size: .92rem; color: var(--tinta-2); -webkit-line-clamp: unset; display: block; }
+.paso-actual b { color: var(--tinta); }
+/* Al escribir mucho en un textarea el texto sube por debajo de la etiqueta flotante y se montaban. Una franja del color del campo tapa esa zona. */
+.field:has(> textarea)::before { content: ""; position: absolute; z-index: 1; left: 2px; right: 16px; top: 2px; height: 1.6rem; background: var(--campo); border-radius: calc(var(--r) - 2px) calc(var(--r) - 2px) 0 0; pointer-events: none; }
+.field:has(> textarea) > label { z-index: 2; }
+.field.con-voz > .voz-btn { z-index: 3; }
+.chat-aviso-ia { font-size: .8rem; color: var(--tinta-2); border-top: 1px dashed var(--tarjeta-borde); padding-top: .4rem; margin-top: .5rem; }

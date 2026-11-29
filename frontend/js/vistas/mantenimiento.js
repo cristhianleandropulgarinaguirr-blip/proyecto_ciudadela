@@ -15,7 +15,9 @@ import { cabecera, filtros, mapaUsuarios, nombreDe } from "./comun.js";
 
 // v5.7 · El avance lo mueven el técnico (En reparación → Solucionado) y, al final, el administrador (Aprobado). Los pasos son solo de lectura.
 const PASOS = [["Abierto", "Reportado"], ["En Reparacion", "En reparación"], ["Solucionado", "Solucionado"], ["Aprobado", "Aprobado"]];
-const ETAPA_VISIBLE = (estado) => (estado === "En Revision" ? 0 : PASOS.findIndex(([v]) => v === estado));        // «En Revision» es heredado: se ve como recién reportado
+// «En Revision» es heredado (flujo viejo): se muestra como «En reparación» para que la insignia, los pasos y el filtro «En proceso» digan lo mismo.
+const ESTADO_VISIBLE = (estado) => (estado === "En Revision" ? "En Reparacion" : estado);
+const ETAPA_VISIBLE = (estado) => PASOS.findIndex(([v]) => v === ESTADO_VISIBLE(estado));
 
 // La foto se pide solo cuando la tarjeta está por verse (IntersectionObserver) y primero en miniatura (~30 KB); la completa se baja al ampliar.
 const observador = "IntersectionObserver" in window
@@ -173,23 +175,27 @@ export async function render(ctx) {
   const rejilla = h("div", { class: "danios" });
   let chips = h("div");
 
-  const GRUPOS = { todos: () => true, abiertos: (r) => r.estado === "Abierto", proceso: (r) => r.estado === "En Revision" || r.estado === "En Reparacion",
+  const GRUPOS = { todos: () => true, abiertos: (r) => r.estado === "Abierto", proceso: (r) => ESTADO_VISIBLE(r.estado) === "En Reparacion",
     porAprobar: (r) => r.estado === "Solucionado", aprobados: (r) => r.estado === "Aprobado" };
   const DEFS = [["todos", "Todos"], ["abiertos", "Abiertos"], ["proceso", "En proceso"], ["porAprobar", esAdmin ? "Por aprobar" : "Solucionados"], ["aprobados", "Aprobados"]];
 
   function tarjeta(r) {
     const idx = ETAPA_VISIBLE(r.estado);
-    const foto = h("button", { class: "foto", type: "button", disabled: true, "aria-label": "Sin foto" }, icono("imagen"));
-    cargarFoto(r, foto);
+    const tieneFoto = !!r.foto_url && r.foto_url !== "sin_foto.jpg";
+    const foto = tieneFoto ? h("button", { class: "foto", type: "button", disabled: true, "aria-label": "Cargando foto" }, icono("imagen")) : null;   // v5.9 · sin foto no se pinta una caja vacía
+    if (foto) cargarFoto(r, foto);
+    // v5.9 · Antes cada paso llevaba su texto debajo y en tarjetas angostas «Solucionado» y «Aprobado» se montaban. Ahora los puntos van solos
+    // (con el texto solo para lectores de pantalla) y debajo se escribe, grande y completo, el paso en que va.
     const pasos = h("div", { class: "pasos", role: "list", "aria-label": "Avance del reporte" }, PASOS.map(([, texto], i) =>
-      h("span", { role: "listitem", class: `paso ${i < idx ? "hecho" : ""} ${i === idx ? "actual" : ""} ${i === idx && r.estado === "Aprobado" ? "ok" : ""}`, "aria-current": i === idx ? "step" : null }, h("i"), texto)));
+      h("span", { role: "listitem", title: texto, class: `paso ${i < idx ? "hecho" : ""} ${i === idx ? "actual" : ""} ${i === idx && r.estado === "Aprobado" ? "ok" : ""}`, "aria-current": i === idx ? "step" : null }, h("i"), h("span", { class: "sr-only" }, texto))));
+    const pasoActual = h("p", { class: "paso-actual" }, `Paso ${idx + 1} de ${PASOS.length}: `, h("b", {}, PASOS[idx]?.[1] ?? r.estado));
     const porAprobar = r.estado === "Solucionado";
     const decision = esAdmin && porAprobar ? h("div", { class: "por-aprobar", role: "group", "aria-label": "Revisión final" },
       h("b", {}, "El técnico terminó. Revisa su nota y su foto y decide:"),
       h("div", { class: "tec-acciones" },
         h("button", { class: "btn sm", type: "button", onclick: () => aprobar(r, pintar) }, icono("ok", 16), "Aprobar"),
         h("button", { class: "btn suave sm", type: "button", onclick: () => devolver(r, pintar) }, "Devolver"))) : null;
-    const insignia = esAdmin && porAprobar ? h("span", { class: "badge laton" }, "Por aprobar") : badge(r.estado);
+    const insignia = esAdmin && porAprobar ? h("span", { class: "badge laton" }, "Por aprobar") : badge(ESTADO_VISIBLE(r.estado));
     const nota = !esAdmin && porAprobar ? h("span", { class: "small muted" }, "El técnico ya terminó. La administración hará la revisión final.") : null;
     const sinEnlace = r.estado === "Solucionado" || r.estado === "Aprobado";
     return h("article", { class: "card danio" }, foto,
@@ -197,7 +203,7 @@ export async function render(ctx) {
         h("div", { style: "display:flex;justify-content:space-between;gap:.5rem;align-items:center;flex-wrap:wrap" }, insignia,
           h("span", { class: "small muted" }, hace(deUtc(r.fecha_creacion)))),
         h("h3", {}, r.titulo), h("p", {}, r.descripcion),
-        esAdmin ? h("span", { class: "small muted" }, `Reportó: ${nombreDe(mapa, r.usuario_id)}`) : null, bloqueEvidencias(r), pasos, nota, decision,
+        esAdmin ? h("span", { class: "small muted" }, `Reportó: ${nombreDe(mapa, r.usuario_id)}`) : null, bloqueEvidencias(r), pasos, pasoActual, nota, decision,
         esAdmin ? h("div", { class: "acciones-tec" }, h("button", { class: "btn mant-suave sm", type: "button", disabled: sinEnlace,
           title: sinEnlace ? (porAprobar ? "El técnico ya terminó: aprueba o devuelve el reporte" : "Este reporte ya está aprobado") : "Crear un enlace temporal para que un técnico lo atienda sin cuenta",
           onclick: () => abrirEnlaceTecnico(r) }, icono("llave", 16), "Enlace para técnico")) : null));

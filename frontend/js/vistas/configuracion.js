@@ -5,6 +5,7 @@ import { api } from "../api.js";
 import { marca } from "../marca.js";
 import { activarPush, desactivarPush, estadoPush, probarPush } from "../push.js";
 import { modalCambiarClave } from "./clave.js";
+import { idioma, cambiarIdioma } from "../i18n.js";
 import { alCambiarInstalacion, ayudaInstalar, instalar, puedeInstalar, yaInstalada } from "../instalar.js";
 
 const T = () => window.CiudadelaTema;
@@ -16,6 +17,13 @@ function segmentado(opciones, actual, alElegir) {
     h("button", { type: "button", "aria-pressed": String(valor === sel), onclick: () => { pintar(valor); alElegir(valor); } }, ic ? icono(ic) : null, texto)));
   pintar(actual);
   return caja;
+}
+// v5.9 · El botón de idioma ya no está en la barra superior: vive aquí, en Ajustes (y sigue en la pantalla de ingreso, donde aún no hay Ajustes).
+// Los nombres de los idiomas se escriben en su propio idioma y no se traducen (data-no-traducir).
+function selectorIdioma() {
+  const actual = idioma();
+  return h("div", { class: "segmentado", role: "group", "aria-label": "Idioma / Language", "data-no-traducir": "" },
+    [["es", "Español"], ["en", "English"]].map(([cod, texto]) => h("button", { type: "button", lang: cod, "aria-pressed": String(cod === actual), onclick: () => cambiarIdioma(cod) }, texto)));
 }
 const interruptor = (activo, alCambiar, etiqueta) => {
   const i = h("input", { type: "checkbox", checked: activo, "aria-label": etiqueta, onchange: (e) => alCambiar(e.target.checked) });
@@ -194,6 +202,7 @@ export async function render(ctx) {
           interruptor(p.fondo === "on", (on) => T().establecerPref("fondo", on ? "on" : "off"), "Fondo ilustrado")),
         fila("Animaciones", "Transiciones y movimientos suaves. Desactívalas si prefieres una interfaz más quieta.",
           interruptor(p.anim === "on", (on) => T().establecerPref("anim", on ? "on" : "off"), "Animaciones")),
+        fila("Idioma", "Elige el idioma de la aplicación. Se recuerda en este dispositivo.", selectorIdioma()),
         filaInstalar(),
         filaAvisos(),
         fila("Tamaño del texto", "Hazlo más grande para leer con más comodidad.",

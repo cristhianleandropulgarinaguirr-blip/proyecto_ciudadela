@@ -181,7 +181,7 @@ CATALOGO: dict[str, Consulta] = {c.id: c for c in [
     Consulta("reservas_pendientes", "Reservas de zonas comunes que esperan aprobación del administrador.", reservas_pendientes,
              patron=r"\breservas?\b.*\b(pendiente|por aprobar|sin aprobar|esperando)|\b(pendiente|por aprobar)\w*\b.*\breservas?\b"),
     Consulta("pqrs_abiertas", "Quejas, peticiones, reclamos y sugerencias (PQRS) abiertas que aún no se resuelven.", pqrs_abiertas,
-             patron=r"\b(pqrs|quejas?|reclamos?|peticion(?:es)?|sugerencias?)\b.*\b(abierta|abiertas|pendiente|pendientes|sin responder|sin resolver|por responder)|\b(pendiente|pendientes|abiertas?)\b.*\b(pqrs|quejas?|reclamos?)"),
+             patron=r"\b(pqrs?|quejas?|reclamos?|peticion(?:es)?|sugerencias?)\b.*\b(abierta|abiertas|pendiente|pendientes|sin responder|sin resolver|por responder)|\b(pendiente|pendientes|abiertas?)\b.*\b(pqrs?|quejas?|reclamos?)"),
     Consulta("danios", "Reportes de daños (mantenimiento). filtro=pendientes (todo lo no cerrado) o por_aprobar (el técnico ya terminó y falta la aprobación del administrador).",
              danios, {"filtro": ["pendientes", "por_aprobar"]},
              patron=r"\b(danos?|danios?|reparaciones|arreglos?)\b.*\b(pendiente|pendientes|abierto|abiertos|por aprobar|sin cerrar|sin resolver)|\b(pendiente|pendientes|por aprobar)\b.*\b(danos?|danios?)"),

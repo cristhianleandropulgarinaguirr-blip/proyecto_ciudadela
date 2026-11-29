@@ -261,7 +261,7 @@ const AJUSTES = {
   "Tu perfil y cómo quieres ver la aplicación en este dispositivo.": "Your profile and how you want to see the app on this device.", "Correo": "Email", "Parqueadero": "Parking", "Ninguno": "None", "Sin asignar": "Unassigned",
   "Apariencia": "Appearance", "Tema": "Theme", "Elige entre el modo claro o el oscuro.": "Choose between light and dark mode.", "Claro": "Light", "Oscuro": "Dark", "Fondo ilustrado": "Illustrated background",
   "La ilustración del conjunto detrás del contenido.": "The complex illustration behind the content.", "Animaciones": "Animations", "Transiciones y movimientos suaves. Desactívalas si prefieres una interfaz más quieta.": "Smooth transitions and movement. Turn them off if you prefer a calmer interface.",
-  "Tamaño del texto": "Text size", "Hazlo más grande para leer con más comodidad.": "Make it larger to read more comfortably.", "Normal": "Normal", "Grande": "Large", "Sesión y datos": "Session and data",
+  "Idioma": "Language", "Elige el idioma de la aplicación. Se recuerda en este dispositivo.": "Choose the app language. It is remembered on this device.", "Paso": "Step", "Tamaño del texto": "Text size", "Hazlo más grande para leer con más comodidad.": "Make it larger to read more comfortably.", "Normal": "Normal", "Grande": "Large", "Sesión y datos": "Session and data",
   "Cámbiala si la compartiste o sospechas que otra persona la conoce.": "Change it if you shared it or suspect someone else knows it.", "Cambiar contraseña": "Change password", "Restablecer apariencia": "Reset appearance",
   "Vuelve al tema claro y a los valores originales.": "Go back to the light theme and the original values.", "Apariencia restablecida": "Appearance reset", "Restablecer": "Reset", "Sales de este dispositivo; tus datos siguen guardados.": "You sign out of this device; your data stays saved.",
   "Idioma": "Language",
@@ -414,6 +414,7 @@ const GESTION_6 = {
 };
 
 export const PATRONES = [
+  [/^Paso (\d+) de (\d+): $/, "Step $1 of $2: "],
   [/^Bienvenido al apartamento (.+)\.$/, "Welcome to apartment $1."], [/^Bienvenido a (.+)\.$/, "Welcome to $1."],
   [/^Tienes (\d+) votación\(es\) por responder$/, "You have $1 vote(s) to answer"], [/^Tienes 1 votación por votar$/, "You have 1 vote to cast"], [/^Tienes (\d+) votaciones por votar$/, "You have $1 votes to cast"],
   [/^Tienes 1 paquete en portería$/, "You have 1 package at the front desk"], [/^Tienes (\d+) paquetes en portería$/, "You have $1 packages at the front desk"],

@@ -84,6 +84,7 @@ function agregarBot(r) {
   if (r.grafico) partes.push(grafico(r.grafico));
   if (r.solicitudes?.length) partes.push(solicitudes(r.solicitudes));
   if (r.accion) partes.push(h("a", { class: "btn suave chat-accion", href: r.accion.enlace, onclick: () => cerrar() }, r.accion.texto, icono("flecha", 16)));
+  if (r.aviso_ia) partes.push(h("p", { class: "chat-aviso-ia", role: "note" }, `Esta vez respondí sin IA. Motivo: ${r.aviso_ia}`));      // v5.9 · el modo básico ya no pasa en silencio
   cuerpo.append(burbuja("bot", partes));
   if (r.sugerencias?.length) cuerpo.append(sugerencias(r.sugerencias));
   bajar();

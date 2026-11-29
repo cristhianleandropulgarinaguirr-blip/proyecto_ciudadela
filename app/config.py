@@ -129,6 +129,9 @@ IA_API_KEY = (os.getenv("IA_API_KEY") or os.getenv("GEMINI_API_KEY") or "").stri
 IA_MODELO = os.getenv("IA_MODELO", "").strip()                    # vacío = modelo por defecto del proveedor
 IA_URL_BASE = os.getenv("IA_URL_BASE", "").strip().rstrip("/")    # solo para PROVEEDOR_IA=compatible
 IA_TIMEOUT_SEGUNDOS = _entero("IA_TIMEOUT_SEGUNDOS", 45) or 45
+# v5.9 · Modelos de respaldo (solo Gemini, separados por coma). Si el modelo principal no existe (404), está saturado (429/5xx) o tarda demasiado,
+# se prueba el siguiente ANTES de rendirse y caer al modo básico. Vacío = sin respaldo.
+IA_MODELOS_RESPALDO = [m.strip() for m in os.getenv("IA_MODELOS_RESPALDO", "gemini-flash-latest,gemini-2.5-flash").split(",") if m.strip()]
 # Modelos Gemini 3.x: cuánto «piensan» antes de responder (minimal | low | medium | high). Para borradores cortos basta «low»: es mucho más rápido.
 # Vacío = no enviar nada (usa el valor por defecto de Google, que es más lento). Se ignora en modelos que no son Gemini 3.
 IA_PENSAMIENTO = os.getenv("IA_PENSAMIENTO", "low").strip().lower()

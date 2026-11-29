@@ -11,7 +11,7 @@ import { iniciarOffline, limpiarAlSalir, hayPendientes, alCambiarCola, sincroniz
 import { reasociarPush, liberarPushAlSalir, soportaPush } from "./push.js";
 import { avisoCamara } from "./foto.js";
 import { marca } from "./marca.js";
-import { iniciarIdioma, botonIdioma } from "./i18n.js";
+import { iniciarIdioma } from "./i18n.js";
 import { iniciarVoz } from "./voz.js";
 
 const A = "Administrador", R = "Residente", G = "Guardia", I = "Inquilino";
@@ -229,7 +229,7 @@ function construirShell() {
     h("div", { class: "main" },
       crearBanner(),
       h("header", { class: "topbar" }, logo(false),
-        h("div", { class: "topbar-acciones" }, crearCampana((ruta) => { location.hash = `#/${ruta}`; }), botonIdioma(h), botonTema(),
+        h("div", { class: "topbar-acciones" }, crearCampana((ruta) => { location.hash = `#/${ruta}`; }), botonTema(),
         h("div", { class: "usuario-chip" },
           h("div", { class: "datos" }, h("b", {}, propio(usuario.nombre_completo)), h("span", { class: "rol-insignia" }, usuario.rol)),
           crearMenuUsuario(false)))),

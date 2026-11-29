@@ -127,6 +127,7 @@ class RespuestaChat(BaseModel):
     tabla: Optional[TablaChat] = None   # v5.7 · lista de datos reales (residentes en mora, reservas pendientes…), solo para quien tiene permiso
     sugerencias: list[str] = []
     restantes: Optional[int] = None
+    aviso_ia: Optional[str] = None      # v5.9 · si la IA estaba activa pero NO pudo responder, aquí va el motivo (apto para mostrar); así «modo básico» nunca pasa en silencio
 
 
 class EstadoChat(BaseModel):

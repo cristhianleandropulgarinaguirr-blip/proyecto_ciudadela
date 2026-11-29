@@ -37,6 +37,7 @@ export function etiquetaGestion(n) {
 }
 
 export function crearCampana(ir) {
+  detenerCampana();                      // v5.9 · va ANTES de definir `abrirLista`: antes iba después y la dejaba en null, por eso la campana no abría
   const burbuja = h("span", { class: "burbuja", hidden: true });
   const pendiente = h("span", { class: "burbuja pendiente", hidden: true, "aria-hidden": "true" });
   const boton = h("button", { class: "btn suave icono campana", type: "button", "aria-label": "Notificaciones", title: "Notificaciones" }, icono("campana"), burbuja, pendiente);
@@ -105,7 +106,6 @@ export function crearCampana(ir) {
   };
   boton.onclick = () => abrirLista("todas");
 
-  detenerCampana();
   refrescarExterno = refrescar;
   alPedirAbrir = (e) => abrirNotificaciones(e.detail?.filtro);
   document.addEventListener("abrir-notificaciones", alPedirAbrir);

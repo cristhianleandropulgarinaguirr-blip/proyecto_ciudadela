@@ -1,3 +1,11 @@
+// v5.9.1 · El DOM nativo convierte `null`/`undefined`/`false` en el TEXTO «null» al usar replaceChildren/append/prepend (así salió «null» en Cargar datos y en Votaciones).
+// Estas tres funciones ahora ignoran esos valores, igual que ya hace h() al armar elementos.
+for (const nombre of ["replaceChildren", "append", "prepend"]) {
+  for (const Clase of (typeof Element === "undefined" ? [] : [Element, DocumentFragment])) {      // en las pruebas de Node no hay DOM
+    const original = Clase.prototype[nombre];
+    Clase.prototype[nombre] = function (...hijos) { return original.apply(this, hijos.filter((x) => x !== null && x !== undefined && x !== false)); };
+  }
+}
 // Utilidades de interfaz: crear DOM de forma segura, iconos, formatos, toasts y modales.
 // h() usa textContent / setAttribute: nunca innerHTML con datos del usuario (evita XSS).
 import { locale, segun } from "./i18n.js";
