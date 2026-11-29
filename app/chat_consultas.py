@@ -6,6 +6,7 @@
 #   3. Lo que ve el administrador en el chat es una TABLA armada por el servidor (con nombres).
 #   4. A la IA, para que redacte su análisis, solo le viaja `resumen_ia`: cifras y apartamentos, NUNCA nombres de personas.
 # Todo lo que diga la persona o la IA se trata como dato no confiable: los parámetros se validan contra listas cerradas y rangos.
+import difflib
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -177,7 +178,7 @@ def avisos_por_gestionar(db: Session, usuario: Optional[Usuario] = None, **_) ->
 CATALOGO: dict[str, Consulta] = {c.id: c for c in [
     Consulta("residentes_en_mora", "Lista de residentes que están en mora de administración (apartamento, nombre, saldo). Para «quién debe», «morosos», «cartera vencida».",
              residentes_en_mora, {"orden": ["saldo", "apartamento"], "minimo": (0, 100_000_000)},
-             patron=r"\b(mora|moroso|morosos|morosas|adeud\w*|deben|debe plata|cartera vencida|atrasad\w+ (?:en|con) (?:el )?pago|sin pagar)\b"),
+             patron=r"\b(mora|moroso|morosos|morosa|morosas|adeud\w*|deben|debe plata|cartera vencida|atrasad\w+ (?:en|con) (?:el )?pago|sin pagar)\b"),
     Consulta("reservas_pendientes", "Reservas de zonas comunes que esperan aprobación del administrador.", reservas_pendientes,
              patron=r"\breservas?\b.*\b(pendiente|por aprobar|sin aprobar|esperando)|\b(pendiente|por aprobar)\w*\b.*\breservas?\b"),
     Consulta("pqrs_abiertas", "Quejas, peticiones, reclamos y sugerencias (PQRS) abiertas que aún no se resuelven.", pqrs_abiertas,
@@ -244,12 +245,53 @@ def ejecutar(db: Session, usuario: Usuario, consulta_id: Optional[str], parametr
 _MINIMO = re.compile(r"(?:mas de|mayor(?:es)? (?:a|de)|superior(?:es)? a|desde)\s+\$?\s*([\d.,]+)\s*(millon(?:es)?|mil)?")
 
 
-def detectar(texto: str, rol: str) -> Optional[tuple[str, dict]]:
-    """Modo sin IA: reconoce las preguntas más comunes del administrador con expresiones regulares sobre el texto sin tildes."""
-    plano = _plano(texto).lstrip("¿¡ \t\"'«")                 # sin los signos de apertura: «¿Cómo…» empieza con «¿», no con «cómo»
-    # Una pregunta de «cómo se hace» no pide datos: «¿Cómo registro a un residente en mora?» se la responde la guía, no la tabla.
-    if re.match(r"^(como|donde|que pasos|cual es el proceso|que significa|para que sirve)\b", plano) and not re.search(r"\b(quien|quienes|cuantos|cuantas|lista|listame|muestrame|dame|dime)\b", plano):
-        return None
+# v5.10 · Tolerancia a mala ortografía (también la del dictado por voz): antes de buscar el patrón, cada palabra que NO se reconoce se compara con el
+# vocabulario del catálogo y, si se parece mucho («moroza», «pendientez», «reserbas», «ke residentes»), se corrige. Solo se corrigen palabras parecidas
+# a las del vocabulario, así que una palabra distinta («cartelera», «piscina») nunca se convierte en otra cosa.
+VOCABULARIO = (
+    "mora moroso morosos morosa morosas deben debe adeudan adeuda cartera vencida vencidas atrasados atrasadas pagar pago pagos "
+    "reserva reservas pendiente pendientes aprobar aprobacion espera esperando abiertas abierta abierto abiertos resolver responder gestionar "
+    "pqrs pqr queja quejas reclamo reclamos peticion peticiones sugerencia sugerencias "
+    "dano danos danio danios reparacion reparaciones arreglo arreglos "
+    "trasteo trasteos mudanza mudanzas arriendo arriendos arrendamiento arrendamientos inquilino inquilinos "
+    "paquete paquetes porteria recoger recogidos entregar entregados "
+    "residentes residente quien quienes cuantos cuantas lista muestrame dame dime apartamento apartamentos saldo mayor"
+).split()
+_CONOCIDAS = set(VOCABULARIO) | set(
+    ("que cual cuales como donde cuando por para con sin los las del una uno unos unas estan esta estoy hay tengo tienen tiene hoy ahora todos todas "
+     "mas menos mes semana dia dias mis mio mia nos son ser fue era y o u a e en el la de lo al se si no me te le ya muy tambien solo "
+     "cartelera piscina gimnasio salon comunal cancha juegos votaciones asamblea visitas camaras zona zonas apto torre hola gracias").split())
+_SUSTITUCIONES = [(re.compile(r"\bke\b"), "que"), (re.compile(r"\bk\b"), "que"), (re.compile(r"\bq\b"), "que"), (re.compile(r"\bxq\b"), "por que"),
+                  (re.compile(r"\benmora\b"), "en mora"), (re.compile(r"\bsinpagar\b"), "sin pagar"), (re.compile(r"\bpendien\w*\b"), lambda m: m.group(0))]
+
+
+def corregir_ortografia(plano: str) -> str:
+    """Texto sin tildes → el mismo texto con las palabras mal escritas corregidas hacia el vocabulario del catálogo (solo si se parecen ≥ 80 %)."""
+    plano = re.sub(r"(.)\1{2,}", r"\1", plano)                    # «moooroso» → «moroso»
+    for patron, cambio in _SUSTITUCIONES[:-1]:
+        plano = patron.sub(cambio, plano)
+    salida = []
+    for palabra in re.findall(r"[a-zñ0-9$]+|[^\sa-zñ0-9$]+", plano):
+        if len(palabra) >= 4 and palabra.isalpha() and palabra not in _CONOCIDAS:
+            parecida = difflib.get_close_matches(palabra, VOCABULARIO, n=1, cutoff=0.8)
+            palabra = parecida[0] if parecida else palabra
+        salida.append(palabra)
+    return re.sub(r"\s+([,.;:?!])", r"\1", " ".join(salida))
+
+
+# Frases con las que la IA «promete» consultar sin haberlo hecho. Nunca deben llegarle a la persona como respuesta final.
+_PROMESA = re.compile(r"\b(voy a (?:consult|revis|busc|mir|verific|traer)\w*|dejame (?:consult|revis|busc|mir|verific)\w*|deja que (?:consult|revis|busc)\w*|permiteme|"
+                      r"un momento|un momentico|ya (?:mismo )?(?:te )?(?:lo )?(?:consulto|reviso|busco|miro|verifico)|consultando|revisando|buscando|"
+                      r"enseguida|en seguida|ahora mismo (?:lo )?(?:consulto|reviso))\b")
+
+
+def es_promesa_vacia(texto: Optional[str]) -> bool:
+    """¿La «respuesta» es solo un «voy a consultarlo» (corta y sin datos)? Si es así, no sirve como respuesta."""
+    plano = _plano(texto or "")
+    return len(plano) <= 160 and bool(_PROMESA.search(plano))
+
+
+def _buscar(plano: str, rol: str) -> Optional[tuple[str, dict]]:
     for c in disponibles(rol):
         if c.patron and re.search(c.patron, plano):
             parametros: dict = {}
@@ -266,4 +308,17 @@ def detectar(texto: str, rol: str) -> Optional[tuple[str, dict]]:
             if c.id == "danios" and re.search(r"por aprobar|sin aprobar|solucionad", plano):
                 parametros["filtro"] = "por_aprobar"
             return c.id, parametros
+    return None
+
+
+def detectar(texto: str, rol: str) -> Optional[tuple[str, dict]]:
+    """Modo sin IA y respaldo del modo con IA: reconoce las preguntas más comunes del administrador con expresiones regulares sobre el texto sin tildes
+    y, si no hay coincidencia, lo vuelve a intentar con las palabras mal escritas ya corregidas."""
+    plano = _plano(texto).lstrip("¿¡ \t\"'«")                 # sin los signos de apertura: «¿Cómo…» empieza con «¿», no con «cómo»
+    # Una pregunta de «cómo se hace» no pide datos: «¿Cómo registro a un residente en mora?» se la responde la guía, no la tabla.
+    for intento in (plano, corregir_ortografia(plano)):
+        if re.match(r"^(como|donde|que pasos|cual es el proceso|que significa|para que sirve)\b", intento) and not re.search(r"\b(quien|quienes|cuantos|cuantas|lista|listame|muestrame|dame|dime)\b", intento):
+            return None
+        if (hallado := _buscar(intento, rol)) is not None:
+            return hallado
     return None

@@ -28,6 +28,28 @@ export function campoDictable(el) {
   return !SENSIBLE.test(huella);
 }
 
+const _norma = (t) => t.toLocaleLowerCase().replace(/[.,;:!?¿¡"“”]/g, "").replace(/\s+/g, " ").trim();
+
+/** v5.10 · Une los trozos que entrega el reconocimiento de voz SIN repetir. En Chrome de Android cada hipótesis parcial llega como un trozo
+ *  «final» y acumulado («se» · «se fundió» · «se fundió una» · …): si cada uno se sumara, el texto saldría «se se fundió se fundió una…».
+ *  Regla: si un trozo EMPIEZA con el anterior, lo reemplaza (es la versión más completa); si es igual o está contenido al inicio del anterior, se ignora;
+ *  si no tiene relación (frases distintas, como en un navegador de escritorio), se agrega al final. */
+export function unirTrozos(trozos) {
+  const salida = [];
+  for (const crudo of trozos) {
+    const trozo = String(crudo ?? "").trim();
+    if (!trozo) continue;
+    const previo = salida.length ? salida[salida.length - 1] : null;
+    if (previo !== null) {
+      const a = _norma(previo), b = _norma(trozo);
+      if (!b || a === b || a.startsWith(`${b} `)) { if (b.length > a.length) salida[salida.length - 1] = trozo; continue; }   // repetido o más corto: se ignora
+      if (b.startsWith(`${a} `) || b.startsWith(a)) { salida[salida.length - 1] = trozo; continue; }                           // versión más completa: reemplaza
+    }
+    salida.push(trozo);
+  }
+  return salida.join(" ");
+}
+
 /** Arma el contenido del campo: lo que había antes del cursor + lo dictado + lo que había después. Respeta `maxlength` y devuelve dónde queda el cursor. */
 export function componerDictado({ antes, despues, finales, interino = "", maximo = Infinity, locale = "es-CO" }) {
   const separador = antes && !/\s$/.test(antes) ? " " : "";
@@ -80,15 +102,15 @@ async function iniciar(campo, boton) {
   const ini = campo.selectionStart ?? campo.value.length, fin = campo.selectionEnd ?? ini;
   const antes = campo.value.slice(0, ini), despues = campo.value.slice(fin);
   const maximo = campo.maxLength > 0 ? campo.maxLength : Infinity;
-  let finales = "", avisoLimite = false;
+  let avisoLimite = false;
 
   rec.onresult = (e) => {
-    let interino = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const trozo = e.results[i][0].transcript;
-      if (e.results[i].isFinal) finales += (finales && !/\s$/.test(finales) ? " " : "") + trozo.trim(); else interino += trozo;
-    }
-    const { texto, cursor, truncado } = componerDictado({ antes, despues, finales, interino, maximo, locale: vozLocale() });
+    // v5.10 · Se reconstruye TODO el dictado desde `e.results` en cada evento (en vez de ir sumando lo nuevo a lo anterior): así un trozo que el navegador
+    // repite o va completando no se duplica. Finales y provisionales pasan juntos por `unirTrozos`, que descarta lo repetido.
+    const trozos = [];
+    for (let i = 0; i < e.results.length; i++) trozos.push(e.results[i][0]?.transcript ?? "");
+    const finales = unirTrozos(trozos);
+    const { texto, cursor, truncado } = componerDictado({ antes, despues, finales, interino: "", maximo, locale: vozLocale() });
     if (truncado && !avisoLimite) { avisoLimite = true; toast(segun("Llegaste al límite de caracteres de este campo.", "You reached this field's character limit.")); }
     campo.value = texto;
     try { campo.setSelectionRange(cursor, cursor); } catch { /* el tipo de campo no admite cursor */ }

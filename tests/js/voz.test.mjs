@@ -42,3 +42,23 @@ test("respeta el límite de caracteres del campo y avisa", () => {
   assert.equal(r.texto.length, 10); assert.equal(r.truncado, true); assert.equal(r.cursor, 10);
   assert.equal(componerDictado({ antes: "", despues: "", finales: "corto", maximo: 10 }).truncado, false);
 });
+
+// v5.10 · Chrome de Android entrega cada hipótesis parcial como «final» y acumulada: no debe repetirse el texto (captura real del celular).
+const { unirTrozos } = await import("../../frontend/js/voz.js");
+
+test("unirTrozos: el dictado acumulado de Android no se repite", () => {
+  const androidRepetido = ["se", "se", "se", "se fundió", "se fundió una", "se fundió una", "se fundió una bombilla", "se fundió una bombilla"];
+  assert.equal(unirTrozos(androidRepetido), "se fundió una bombilla");
+  assert.equal(unirTrozos(["Se fundió", "se fundió una", "Se fundió una bombilla en el pasillo."]), "Se fundió una bombilla en el pasillo.");
+});
+
+test("unirTrozos: frases distintas (escritorio) se suman en orden y los trozos vacíos se ignoran", () => {
+  assert.equal(unirTrozos(["hay una gotera", "en el pasillo del piso tres"]), "hay una gotera en el pasillo del piso tres");
+  assert.equal(unirTrozos(["", "  ", "hola"]), "hola");
+  assert.equal(unirTrozos([]), "");
+});
+
+test("unirTrozos: un trozo más corto que el anterior no borra lo ya dicho", () => {
+  assert.equal(unirTrozos(["se fundió una bombilla", "se fundió"]), "se fundió una bombilla");
+  assert.equal(unirTrozos(["no funciona", "el ascensor de la torre dos"]), "no funciona el ascensor de la torre dos");
+});
