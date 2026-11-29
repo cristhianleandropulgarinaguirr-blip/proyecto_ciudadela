@@ -60,3 +60,28 @@ Otras pantallas con rejilla de columnas fijas (por ejemplo Cartelera) pueden ten
 | En inglés, «Community Hall» y «Swimming pool» se salían de la tarjeta de Reservas | Columnas fijas (3) en un panel angosto | `frontend/estilos.css`: `.zonas` usa `auto-fill` con mínimo de 136 px y las palabras largas se parten si hace falta |
 
 Proceso: no hay migración. Corre `python -m pytest -q` (esperado 768) y `node --test tests/js/*.mjs` (19), prueba Reservas en inglés y Cargar datos, y luego `git add .`, `git commit -m "v5.9.1: null en pantallas y zonas en ingles"`, `git push`; espera «Live» en Render y recarga la app dos veces.
+
+---
+## 6. Ajuste v5.9.2 · Barrido completo de errores (esta versión incluye todo lo anterior)
+
+**Cómo se revisó:** se levantó la app con los datos de demostración en un navegador real automatizado y se recorrieron **todas las pantallas de los 4 roles** (administrador, residente, inquilino y portería), en **español e inglés**, en **escritorio y celular**, buscando: errores de JavaScript, textos «null/undefined/NaN», contenido que se sale de su tarjeta, desplazamiento horizontal y textos sin traducir. También se probaron los endpoints GET del backend (ninguno dio error 500) y se hizo clic en los botones seguros de cada pantalla del administrador (sin errores).
+
+| Error encontrado | Dónde | Arreglo |
+|---|---|---|
+| Calendario de Reservas decía «Noviembre» y los días «L M M J V S D» también en inglés; los avisos de accesibilidad de cada día en español | `js/vistas/calendario.js` | Mes e iniciales según el idioma activo (en inglés: «November», «M T W T F S S») |
+| Cuenta regresiva de votaciones («faltan 6 día(s)») y textos como «Cerró…», «Cierra… », «19 voto(s) en total», «Han votado 19 de 30», «Quórum: …» sin traducir | `js/vistas/votaciones.js`, `js/i18n-en.js` | Traducidos (patrones con partes variables) |
+| «lo recibió …», «propietario: …», «Contrato del … · espera aprobación», «Hasta las 6 p. m.», «Publicó …», «Llamar a …» sin traducir | `js/i18n-en.js` | Traducidos |
+| Pantalla de asambleas y login: «Aún no hay asambleas», «Nueva asamblea», «Unidades y coeficientes», «Tu conjunto, siempre en orden.», etc. | `js/i18n-en.js` | Traducidos |
+| El saludo «Hola, Nombre» no cambiaba en inglés; tampoco «Propietario:» | `js/i18n-en.js` | «Hello, Nombre» / «Owner:» |
+| Saludo del chat («¡Hola! Soy Ciudabot y te ayudo con…») siempre en español | `js/chat.js` | Versión en inglés |
+| «Paso X de 4» no se traducía (la regla esperaba un espacio final que el traductor ya quita) | `js/i18n-en.js` | Corregido |
+| Lista de Arrendamientos en celular: correo, apartamento y vigencia pegados en una sola línea y saliéndose de la tarjeta | `js/vistas/inquilinos.js`, `estilos.css` | Cada dato en su línea y con salto de palabra |
+| Barra inferior del celular en inglés: «Reservations» se cortaba | `estilos.css` | Letra un poco menor solo en inglés |
+| Clave duplicada `Pendiente` en `ui.js` y `Idioma` en el diccionario | `js/ui.js`, `js/i18n-en.js` | Eliminadas |
+
+**Lo que NO es un error de la app (para que no lo busques):**
+- Al probar sin internet aparece «Failed to load resource» de Google Fonts: es solo que el navegador de pruebas no tenía internet.
+- «Ayúdame a redactarlo» solo aparece si la IA está configurada en el servidor (en tu Render sí lo está).
+- Los nombres, anuncios y comercios de la demostración están en español porque son datos, no textos de la interfaz.
+
+**Proceso para dejarlo funcionando** (igual que antes; no hay migración): copiar sobre tu carpeta sin tocar `.env` → `python -m pytest -q` (esperado **771**) y `node --test tests/js/*.mjs` (**19**) → `git add .` · `git commit -m "v5.9.2: barrido de errores, idioma y estilos"` · `git push` → esperar «Live» en Render → recargar la app **dos veces** en el celular → probar: campana, Daños, Ajustes → Idioma, Reservas en inglés, Cargar datos, Votaciones y el chat.

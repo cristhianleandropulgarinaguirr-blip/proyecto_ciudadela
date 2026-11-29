@@ -1,6 +1,6 @@
 // Votaciones y consultas del conjunto. VOTO SECRETO: el servidor guarda quién votó y cuántos votos tiene cada opción por separado.
 // Endpoints: GET /votaciones/ · POST /votaciones/ · POST /{id}/votar · POST /{id}/cerrar · POST /{id}/anular · GET /{id}/participacion
-import { locale } from "../i18n.js";
+import { locale, segun } from "../i18n.js";
 import { api } from "../api.js";
 import { h, icono, badge, estadoVacio, toast, conCarga, modal, confirmar, deUtc, fmtFechaHora, kpi } from "../ui.js";
 import { cabecera } from "./comun.js";
@@ -9,11 +9,11 @@ const pc = (n) => Number(n ?? 0).toLocaleString(locale(), { maximumFractionDigit
 
 function faltan(d) {
   const ms = d - Date.now();
-  if (ms <= 0) return "terminó";
+  if (ms <= 0) return segun("terminó", "ended");
   const min = Math.round(ms / 60000);
-  if (min < 60) return `faltan ${min} min`;
-  if (min < 1440) return `faltan ${Math.round(min / 60)} h`;
-  return `faltan ${Math.round(min / 1440)} día(s)`;
+  if (min < 60) return segun(`faltan ${min} min`, `${min} min left`);
+  if (min < 1440) return segun(`faltan ${Math.round(min / 60)} h`, `${Math.round(min / 60)} h left`);
+  return segun(`faltan ${Math.round(min / 1440)} día(s)`, `${Math.round(min / 1440)} day(s) left`);
 }
 
 function formularioNueva(alCrear) {

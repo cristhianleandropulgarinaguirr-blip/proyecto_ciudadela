@@ -261,7 +261,10 @@ const AJUSTES = {
   "Tu perfil y cómo quieres ver la aplicación en este dispositivo.": "Your profile and how you want to see the app on this device.", "Correo": "Email", "Parqueadero": "Parking", "Ninguno": "None", "Sin asignar": "Unassigned",
   "Apariencia": "Appearance", "Tema": "Theme", "Elige entre el modo claro o el oscuro.": "Choose between light and dark mode.", "Claro": "Light", "Oscuro": "Dark", "Fondo ilustrado": "Illustrated background",
   "La ilustración del conjunto detrás del contenido.": "The complex illustration behind the content.", "Animaciones": "Animations", "Transiciones y movimientos suaves. Desactívalas si prefieres una interfaz más quieta.": "Smooth transitions and movement. Turn them off if you prefer a calmer interface.",
-  "Idioma": "Language", "Elige el idioma de la aplicación. Se recuerda en este dispositivo.": "Choose the app language. It is remembered on this device.", "Paso": "Step", "Tamaño del texto": "Text size", "Hazlo más grande para leer con más comodidad.": "Make it larger to read more comfortably.", "Normal": "Normal", "Grande": "Large", "Sesión y datos": "Session and data",
+  "Elige el idioma de la aplicación. Se recuerda en este dispositivo.": "Choose the app language. It is remembered on this device.", "Paso": "Step", "Tamaño del texto": "Text size", "Mi día a día": "My day to day", "Más opciones": "More options", "En el menú del navegador (⋮) elige «Instalar app» o «Agregar a la pantalla principal».": "In the browser menu (⋮) choose “Install app” or “Add to home screen”.", "Acredita a los asistentes en la puerta.": "Check in attendees at the door.", "Aún no hay asambleas": "There are no assemblies yet", "Crea la primera con «Nueva asamblea».": "Create the first one with “New assembly”.",
+  "Cuando la administración convoque una asamblea, la verás aquí.": "When the administration calls an assembly, you will see it here.", "Convoca, registra la asistencia y deja la evidencia de cada asamblea de copropietarios.": "Call each owners' assembly, record attendance and keep the evidence.",
+  "Convocadas o en sesión": "Called or in session", "Nueva asamblea": "New assembly", "Solo los residentes votan.": "Only residents vote.", "Unidades y coeficientes": "Units and coefficients",
+  "Tu conjunto,": "Your community,", "siempre en orden.": "always in order.", "Hazlo más grande para leer con más comodidad.": "Make it larger to read more comfortably.", "Normal": "Normal", "Grande": "Large", "Sesión y datos": "Session and data",
   "Cámbiala si la compartiste o sospechas que otra persona la conoce.": "Change it if you shared it or suspect someone else knows it.", "Cambiar contraseña": "Change password", "Restablecer apariencia": "Reset appearance",
   "Vuelve al tema claro y a los valores originales.": "Go back to the light theme and the original values.", "Apariencia restablecida": "Appearance reset", "Restablecer": "Reset", "Sales de este dispositivo; tus datos siguen guardados.": "You sign out of this device; your data stays saved.",
   "Idioma": "Language",
@@ -414,7 +417,15 @@ const GESTION_6 = {
 };
 
 export const PATRONES = [
-  [/^Paso (\d+) de (\d+): $/, "Step $1 of $2: "],
+  [/^Hola, (.+)$/, "Hello, $1"], [/^Propietario: (.+)$/, "Owner: $1"],
+  [/^(\d+) voto\(s\) en total\.$/, "$1 vote(s) in total."], [/^(\d+) apartamento\(s\) votaron\. El porcentaje es sobre el coeficiente que votó\.$/, "$1 apartment(s) voted. The percentage is of the coefficient that voted."],
+  [/^Cerró (.+)$/, "Closed $1"], [/^Cierra (.+) \((.+)\)$/, "Closes $1 ($2)"], [/^Han votado (\d+) de (\d+)$/, "$1 of $2 have voted"],
+  [/^Quórum: (.+) % del coeficiente · han votado (\d+) de (\d+) apartamentos$/, "Quorum: $1 % of the coefficient · $2 of $3 apartments have voted"],
+  [/^Hasta las (.+)$/, "Until $1"], [/ · lo recibió /, " · received by "], [/ · propietario: /, " · owner: "],
+  [/^Contrato del (.+) al (.+) · espera aprobación$/, "Contract from $1 to $2 · awaiting approval"],
+  [/^Estás viendo la cuenta de tu apartamento \(propietario: (.+)\)\. Lo que pagues queda a nombre del apartamento y se le avisa a él\.$/, "You are viewing your apartment's account (owner: $1). What you pay is recorded under the apartment and the owner is notified."],
+  [/por coeficiente de copropiedad/, "by co-ownership coefficient"], [/un voto por apartamento/, "one vote per apartment"], [/un voto por persona/, "one vote per person"], [/solo residentes al día/, "current residents only"],
+  [/^Paso (\d+) de (\d+):$/, "Step $1 of $2:"], [/^Publicó (.+)$/, "Posted by $1"], [/^Llamar a (.+), (\d[\d() +-]*)$/, "Call $1, $2"],
   [/^Bienvenido al apartamento (.+)\.$/, "Welcome to apartment $1."], [/^Bienvenido a (.+)\.$/, "Welcome to $1."],
   [/^Tienes (\d+) votación\(es\) por responder$/, "You have $1 vote(s) to answer"], [/^Tienes 1 votación por votar$/, "You have 1 vote to cast"], [/^Tienes (\d+) votaciones por votar$/, "You have $1 votes to cast"],
   [/^Tienes 1 paquete en portería$/, "You have 1 package at the front desk"], [/^Tienes (\d+) paquetes en portería$/, "You have $1 packages at the front desk"],

@@ -86,3 +86,25 @@ def test_ui_ignora_null_en_replaceChildren_para_que_no_salga_el_texto_null():
 def test_las_zonas_de_reserva_se_adaptan_al_ancho():
     css = (FRONT / "estilos.css").read_text(encoding="utf8")
     assert ".zonas { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr))" in css
+
+
+def test_calendario_y_chat_siguen_el_idioma():
+    cal = (FRONT / "js/vistas/calendario.js").read_text(encoding="utf8")
+    assert "toLocaleDateString(locale(), { month: \"long\" })" in cal and "MESES[" not in cal
+    chat = (FRONT / "js/chat.js").read_text(encoding="utf8")
+    assert "esIngles()" in chat and "TEMAS_EN" in chat
+
+
+def test_traducciones_nuevas_y_sin_claves_duplicadas():
+    import re
+    en = (FRONT / "js/i18n-en.js").read_text(encoding="utf8")
+    for pat in ("Hola, (.+)", "Propietario: (.+)", "Paso (\\d+) de (\\d+):", "Cerró (.+)", "Contrato del (.+) al (.+)"):
+        assert pat in en
+    assert len(re.findall(r'"Idioma":', en)) == 1
+    ui = (FRONT / "js/ui.js").read_text(encoding="utf8")
+    assert len(re.findall(r'\bPendiente:', ui)) == 1
+
+
+def test_lista_de_arrendamientos_apila_sus_lineas():
+    assert "cuerpo apilado" in (FRONT / "js/vistas/inquilinos.js").read_text(encoding="utf8")
+    assert ".item .cuerpo.apilado > span { display: block; }" in (FRONT / "estilos.css").read_text(encoding="utf8")

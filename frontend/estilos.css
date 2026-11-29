@@ -350,7 +350,8 @@ a { color: inherit; }
 .item.pasada { opacity: .6; }
 .item .cuerpo { min-width: 0; }
 .item .cuerpo b { display: block; overflow-wrap: anywhere; }
-.item .cuerpo span { color: var(--tinta-2); font-size: .88rem; }
+.item .cuerpo span { color: var(--tinta-2); font-size: .88rem; overflow-wrap: anywhere; }
+.item .cuerpo.apilado > span { display: block; }   /* v5.9.2: correo, apartamento y vigencia se pegaban en una sola línea */
 .item .acciones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .vacio { text-align: center; padding: 2.2rem 1rem; color: var(--tinta-2); }
 .vacio svg { width: 44px; height: 44px; color: var(--tinta-3); margin-bottom: .5rem; }
@@ -1855,3 +1856,5 @@ html[data-modo-demo]::after {
 .field:has(> textarea) > label { z-index: 2; }
 .field.con-voz > .voz-btn { z-index: 3; }
 .chat-aviso-ia { font-size: .8rem; color: var(--tinta-2); border-top: 1px dashed var(--tarjeta-borde); padding-top: .4rem; margin-top: .5rem; }
+/* v5.9.2 · en inglés «Reservations» se cortaba en la barra inferior del celular */
+html[lang="en"] .nav-inferior a { font-size: .66rem; letter-spacing: -.01em; }

@@ -202,7 +202,7 @@ const COLOR_ESTADO = {
   Revocado: "arcilla", Vencido: "laton", Usado: "borde",
   "En porteria": "laton", Anulado: "borde",
   Radicada: "laton", "En tramite": "borde", Resuelta: "bosque", Cerrada: "borde",
-  Pendiente: "laton", Abierta: "bosque", Anulada: "borde",
+  Abierta: "bosque", Anulada: "borde",
   Finalizado: "borde", Rechazado: "arcilla",
   Convocada: "laton", "En sesión": "bosque", Borrador: "borde", Cancelada: "borde",
   Aprobado: "bosque", "En curso": "laton", Completado: "borde", Cancelado: "borde", Vigente: "bosque", "No vigente": "arcilla",

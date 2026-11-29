@@ -54,7 +54,7 @@ export async function render(ctx) {
       h("button", { class: "btn suave sm", onclick: () => cerrar(c, true) }, "Rechazar"));
     else if (abiertos(c)) acciones.push(h("button", { class: "btn suave sm", onclick: () => cerrar(c) }, c.estado === "Pendiente" ? "Cancelar" : "Terminar"));
     return h("div", {}, h("div", { class: "item" }, h("div", { class: "avatar" }, iniciales(c.inquilino_nombre)),
-      h("div", { class: "cuerpo" }, h("b", {}, c.inquilino_nombre), h("span", {}, c.inquilino_email),
+      h("div", { class: "cuerpo apilado" }, h("b", {}, c.inquilino_nombre), h("span", {}, c.inquilino_email),
         h("span", {}, esAdmin ? `${c.apartamento ?? "Sin apto."} · propietario: ${c.propietario_nombre}` : (c.apartamento ?? "")), h("span", {}, vigencia(c))),
       h("div", { class: "acciones" }, badge(c.estado), ...acciones)), (!esAdmin && abiertos(c)) ? delegaciones(c) : null);
   }

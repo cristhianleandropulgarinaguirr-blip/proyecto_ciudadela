@@ -3,7 +3,7 @@
 // NUNCA reserva ni modifica nada: solo informa y lleva a la sección correcta.
 // La conversación vive solo en memoria (se borra al cerrar sesión). Todo el DOM se arma con h(): nada de innerHTML.
 // Endpoints: GET /asistente/chat/estado · POST /asistente/chat
-import { idioma } from "./i18n.js";
+import { idioma, esIngles } from "./i18n.js";
 import { api } from "./api.js";
 import { h, icono, badge, deUtc, hace } from "./ui.js";
 import { marca } from "./marca.js";
@@ -25,6 +25,12 @@ const TEMAS = {       // lo que el asistente dice que puede ayudar a hacer: solo
   Inquilino: "reservas, paquetes, visitas, eventos y más",
   Residente: "reservas, pagos, paquetes, visitas, votaciones, eventos y más",
   Guardia: "vehículos, pases QR, visitantes a pie, paquetes y trasteos",
+};
+const TEMAS_EN = {
+  Administrador: "reservations, accounts receivable, announcements, votes and running the complex",
+  Inquilino: "reservations, packages, visitors, events and more",
+  Residente: "reservations, payments, packages, visitors, votes, events and more",
+  Guardia: "vehicles, QR passes, walk-in visitors, packages and moves",
 };
 const MAX_TURNOS = 8;
 
@@ -107,7 +113,9 @@ function bienvenida() {
   cuerpo.replaceChildren();
   const primero = nombre.split(" ")[0] || "";
   const sugeridas = estado?.sugerencias?.length ? estado.sugerencias : (INICIALES[rol] ?? INICIALES.Residente);
-  agregarBot({ respuesta: `¡Hola${primero ? `, ${primero}` : ""}! Soy **${BOT}** y te ayudo con todo lo relacionado con la app y nuestro conjunto: ${TEMAS[rol] ?? TEMAS.Residente}. ¿Qué quieres saber?`, sugerencias: sugeridas });
+  agregarBot({ respuesta: esIngles()
+    ? `Hi${primero ? `, ${primero}` : ""}! I'm **${BOT}** and I can help with everything about the app and our complex: ${TEMAS_EN[rol] ?? TEMAS_EN.Residente}. What would you like to know?`
+    : `¡Hola${primero ? `, ${primero}` : ""}! Soy **${BOT}** y te ayudo con todo lo relacionado con la app y nuestro conjunto: ${TEMAS[rol] ?? TEMAS.Residente}. ¿Qué quieres saber?`, sugerencias: sugeridas });
 }
 
 function actualizarPie() {

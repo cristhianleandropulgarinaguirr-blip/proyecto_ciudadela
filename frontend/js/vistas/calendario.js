@@ -1,11 +1,12 @@
 // Calendario mensual de disponibilidad de una zona común.
 // Endpoint: GET /reservas/ocupacion?zona=&mes=AAAA-MM (solo devuelve el día y el estado, nunca quién reservó).
-import { locale } from "../i18n.js";
+import { locale, segun } from "../i18n.js";
 import { api } from "../api.js";
 import { h, icono, toast } from "../ui.js";
 
-const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const DIAS = ["L", "M", "M", "J", "V", "S", "D"];
+// v5.9.2 · el mes y las iniciales de los días salen del idioma activo (antes quedaban siempre en español, también en inglés)
+const nombreMes = (fecha) => fecha.toLocaleDateString(locale(), { month: "long" });
+const iniciales = () => segun(["L", "M", "M", "J", "V", "S", "D"], ["M", "T", "W", "T", "F", "S", "S"]);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const textoDia = (isoDia) => {
   const [a, m, d] = isoDia.split("-").map(Number);
@@ -24,18 +25,18 @@ export function calendario({ zona, alElegir }) {
   const siguiente = h("button", { class: "btn suave icono cal-nav", type: "button", "aria-label": "Mes siguiente", onclick: () => cambiar(1) }, icono("flecha"));
 
   function pintar() {
-    titulo.textContent = `${MESES[mes.getMonth()]} ${mes.getFullYear()}`;
+    titulo.textContent = `${nombreMes(mes)} ${mes.getFullYear()}`;
     anterior.disabled = mes <= primerMes;
     const huecos = (new Date(mes.getFullYear(), mes.getMonth(), 1).getDay() + 6) % 7;   // la semana empieza el lunes
     const dias = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
-    const celdas = DIAS.map((d) => h("div", { class: "cal-sem", "aria-hidden": "true" }, d));
+    const celdas = iniciales().map((d) => h("div", { class: "cal-sem", "aria-hidden": "true" }, d));
     for (let i = 0; i < huecos; i++) celdas.push(h("div", { class: "cal-vacio", "aria-hidden": "true" }));
     for (let d = 1; d <= dias; d++) {
       const fecha = new Date(mes.getFullYear(), mes.getMonth(), d), k = iso(fecha), estado = ocupacion.get(k);
       const pasado = fecha < hoy, ocupado = estado === "Aprobada", espera = estado === "Pendiente";
       const clases = ["cal-dia", pasado && "pasado", ocupado && "ocupado", espera && "espera", elegido === k && "elegido", +fecha === +hoy && "hoy"].filter(Boolean).join(" ");
       celdas.push(h("button", { type: "button", class: clases, disabled: pasado || ocupado, "aria-pressed": String(elegido === k),
-        "aria-label": `${d} de ${MESES[mes.getMonth()]}: ${pasado ? "ya pasó" : ocupado ? "ocupado" : espera ? "alguien ya lo pidió, aún sin aprobar" : "libre"}`,
+        "aria-label": `${segun(`${d} de ${nombreMes(mes)}`, `${nombreMes(mes)} ${d}`)}: ${pasado ? segun("ya pasó", "past") : ocupado ? segun("ocupado", "busy") : espera ? segun("alguien ya lo pidió, aún sin aprobar", "someone already asked, not yet approved") : segun("libre", "free")}`,
         onclick: () => { elegido = k; alElegir(k); pintar(); } }, String(d)));
     }
     rejilla.replaceChildren(...celdas);
