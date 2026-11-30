@@ -1130,6 +1130,16 @@ html[data-texto="grande"] { font-size: 112.5%; }
   flex: 1; min-width: 0; min-height: 44px; max-height: 112px; resize: none; padding: .65rem .95rem; border-radius: 22px;
   border: 1.5px solid var(--tarjeta-borde); background: var(--campo); color: var(--tinta); font: inherit; font-size: 1rem; line-height: 1.35;
 }
+/* v5.12.1 · Sin barra gris mientras el texto cabe (antes sobraba ~1 px y aparecía siempre). Solo se muestra al llegar al tope de altura,
+   y dentro del óvalo: fina, sin flechas y con el carril recortado para que no se salga de las esquinas redondeadas. */
+.chat-campo { box-sizing: border-box; overflow-y: hidden; scrollbar-width: none; }
+.chat-campo.con-scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(var(--rol-rgb), .45) transparent; padding-right: .7rem; }
+.chat-campo::-webkit-scrollbar { width: 0; height: 0; }
+.chat-campo.con-scroll::-webkit-scrollbar { width: 6px; }
+.chat-campo.con-scroll::-webkit-scrollbar-track { background: transparent; margin: 12px 0; }
+.chat-campo.con-scroll::-webkit-scrollbar-thumb { background: rgba(var(--rol-rgb), .45); border-radius: 6px; }
+.chat-campo.con-scroll::-webkit-scrollbar-button { display: none; }
+@media (pointer: coarse) { .chat-campo.con-scroll { scrollbar-width: none; } .chat-campo.con-scroll::-webkit-scrollbar { width: 0; } }
 .chat-campo:focus { outline: none; border-color: var(--bosque-2); box-shadow: 0 0 0 3px rgba(var(--rol-rgb), .2); }
 .chat-enviar { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; background: var(--primario); color: var(--sobre-primario); transition: transform .2s var(--ease), opacity .2s; }
 .chat-enviar:hover:not(:disabled) { transform: scale(1.06); }

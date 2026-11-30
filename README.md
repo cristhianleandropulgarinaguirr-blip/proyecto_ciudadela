@@ -466,22 +466,22 @@ Cierra el ciclo del módulo de asambleas (Ley 675 de 2001, Art. 47):
 - **Verificar integridad**: recalcula todo y detecta cualquier cambio posterior a la firma.
 - Endpoints bajo `/asambleas/{id}/acta` (Swagger, etiqueta «Acta de la Asamblea»). Variable opcional: `ASAMBLEA_ACTA_DIAS_HABILES` (por defecto 20).
 
-Detalle, pasos y puntos para revisar con un abogado: [`PASOS_V5.4.md`](docs/historial/PASOS_V5.4.md).
+Detalle, pasos y puntos para revisar con un abogado: [`docs/historial/PASOS_V5.4.md`](docs/historial/PASOS_V5.4.md).
 
 ## Versión 5.5 · Limpieza, optimización y correcciones
 
-Sin funciones nuevas y **sin migración**. Se eliminó basura (una captura de 1,2 MB, una imagen y una pantalla del administrador que ya no tenían uso, y 10 guías duplicadas), se quitó código muerto, se corrigieron tres fugas de oyentes en el frontend (campana de notificaciones, foto y login) y se añadió una prueba automática que detecta imports rotos antes de publicar. Las guías anteriores quedaron en `docs/historial/`. Detalle y pasos para publicar: [`PASOS_V5.5.md`](docs/historial/PASOS_V5.5.md).
+Sin funciones nuevas y **sin migración**. Se eliminó basura (una captura de 1,2 MB, una imagen y una pantalla del administrador que ya no tenían uso, y 10 guías duplicadas), se quitó código muerto, se corrigieron tres fugas de oyentes en el frontend (campana de notificaciones, foto y login) y se añadió una prueba automática que detecta imports rotos antes de publicar. Las guías anteriores quedaron en `docs/historial/`. Detalle y pasos para publicar: [`docs/historial/PASOS_V5.5.md`](docs/historial/PASOS_V5.5.md).
 
 ## Versión 5.8 · Inglés/español y dictado por voz (sin migraciones nuevas)
 
-Completa los cinco cambios del instructor (incluye todo lo de la v5.7). Guía paso a paso en `PASOS_V5.8.md`.
+Completa los cinco cambios del instructor (incluye todo lo de la v5.7). Guía paso a paso en `docs/historial/PASOS_V5.8.md`.
 
 - **Idioma:** botón EN/ES en la barra y en el ingreso. Un traductor con diccionario (`i18n.js` + `i18n-en.js`) traduce lo que aparece en pantalla sin tocar cada vista; lo que falta se ve en español. Fechas, horas y dinero usan el formato del idioma. El chat con IA responde en el idioma elegido. Cobertura ≈ 95 % (Asambleas, ≈ 13 %).
 - **Voz a texto:** botón de micrófono en los campos de redacción y en el chat (Web Speech API del navegador; sin costo ni servidor). Nunca en campos sensibles. Chrome, Edge, Safari y Android; no en Firefox. `Permissions-Policy` ahora permite `microphone=(self)` en la app (las páginas públicas siguen sin micrófono).
 
 ## Versión 5.7 · Daños con aprobación, notificaciones «por gestionar» y chat con datos — recuerda `alembic upgrade head` (migración 0027)
 
-Cambios pedidos por el instructor (entrega 1 de 2; la v5.8 trae inglés/español y voz a texto). Guía completa paso a paso en `PASOS_V5.7.md`.
+Cambios pedidos por el instructor (entrega 1 de 2; la v5.8 trae inglés/español y voz a texto). Guía completa paso a paso en `docs/historial/PASOS_V5.7.md`.
 
 - **Daños:** el administrador ya no pone «En revisión» ni «En reparación» (lo hace el técnico). Al final revisa la evidencia y **aprueba** o **devuelve**. Ciclo: `Abierto → En reparación → Solucionado → Aprobado`. La regla vive en el servidor.
 - **Notificaciones:** «leída» ≠ «gestionada». Los avisos que piden una acción siguen **por gestionar** aunque se abran, y se cierran solos cuando se resuelve lo que pedían. Burbuja ámbar en la campana, filtros y tarjeta en Inicio.
@@ -489,4 +489,4 @@ Cambios pedidos por el instructor (entrega 1 de 2; la v5.8 trae inglés/español
 
 ## Versión 5.6 · Rol Mantenimiento (enlace de técnico, sin cuenta) — recuerda `alembic upgrade head` (migración 0026)
 
-El administrador le comparte a un técnico un **enlace temporal atado a un solo reporte de daño**. El técnico entra sin cuenta (página `/tecnico/<token>`), ve solo el apartamento, la descripción y la foto del daño —nunca el nombre ni el teléfono del residente— y solo puede pasar el estado a *En reparación* o *Solucionado* subiendo su foto de evidencia con una nota. Cada cambio queda en la auditoría y avisa al residente. El enlace vence pronto (72 h por defecto), se puede anular y se cierra solo al quedar solucionado. Color del rol: naranja de obra. Detalle, riesgos y pasos para publicar: [`PASOS_V5.6.md`](PASOS_V5.6.md).
+El administrador le comparte a un técnico un **enlace temporal atado a un solo reporte de daño**. El técnico entra sin cuenta (página `/tecnico/<token>`), ve solo el apartamento, la descripción y la foto del daño —nunca el nombre ni el teléfono del residente— y solo puede pasar el estado a *En reparación* o *Solucionado* subiendo su foto de evidencia con una nota. Cada cambio queda en la auditoría y avisa al residente. El enlace vence pronto (72 h por defecto), se puede anular y se cierra solo al quedar solucionado. Color del rol: naranja de obra. Detalle, riesgos y pasos para publicar: [`docs/historial/PASOS_V5.6.md`](docs/historial/PASOS_V5.6.md).

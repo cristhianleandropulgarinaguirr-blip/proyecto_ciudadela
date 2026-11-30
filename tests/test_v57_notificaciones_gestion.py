@@ -8,7 +8,6 @@ import tempfile
 from alembic import command
 from alembic.config import Config
 
-from app.models import Notificacion
 from tests.test_comunicacion import ADM, ANA, CEL, FUTURO, id_de
 from tests.test_v56_enlace_tecnico import _enlace, _estado, _reporte
 

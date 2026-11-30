@@ -1,4 +1,4 @@
-// Pruebas del dictado por voz (v5.8): qué campos se pueden dictar y cómo se arma el texto. El navegador real se prueba a mano (ver PASOS_V5.8.md).
+// Pruebas del dictado por voz (v5.8): qué campos se pueden dictar y cómo se arma el texto. El navegador real se prueba a mano (ver docs/historial/PASOS_V5.8.md).
 import test from "node:test";
 import assert from "node:assert/strict";
 

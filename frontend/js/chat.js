@@ -155,7 +155,9 @@ async function enviar(texto, repetir = false) {
 
 function ajustarCampo() {
   campo.style.height = "auto";
-  campo.style.height = `${Math.min(campo.scrollHeight, 112)}px`;
+  const alto = campo.scrollHeight;
+  campo.style.height = `${Math.min(alto, 112)}px`;
+  campo.classList.toggle("con-scroll", alto > 112);   // la barra solo aparece cuando de verdad hay más texto que espacio
   enviarBtn.disabled = ocupado || !campo.value.trim();
 }
 
