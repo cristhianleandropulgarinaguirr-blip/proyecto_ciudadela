@@ -27,13 +27,13 @@ def estado(client, auth, quien):
 # ------------------------------------------------------------------ preguntas con las que arranca el chat
 def test_el_administrador_recibe_sugerencias_de_administrador(client, auth, sin_ia):
     s = estado(client, auth, ADM)["sugerencias"]
-    assert len(s) == 4 and "¿Qué residentes están en mora?" in s and "¿Cómo apruebo una reserva?" in s and "¿Cómo registro un pago de administración?" in s
+    assert len(s) == 4 and "¿Qué residentes están en mora?" in s and "¿Hay reservas pendientes?" in s and "¿Cómo registro un pago de administración?" in s
     assert not any("¿Cómo reservo una zona?" == x for x in s)             # el administrador aprueba reservas, no las pide
 
 
 def test_el_residente_recibe_sugerencias_de_residente(client, auth, sin_ia):
     s = estado(client, auth, ANA)["sugerencias"]
-    assert s[0] == "¿Cómo reservo una zona?" and "¿Hay votaciones abiertas?" in s
+    assert s[0] == "¿Cuánto debo de administración?" and "¿Tengo paquetes en portería?" in s and "¿Hay votaciones abiertas?" in s
     assert not any("apruebo" in x or "registro un pago" in x for x in s)
 
 
@@ -49,13 +49,13 @@ def test_al_delegarle_pagar_y_votar_las_sugerencias_del_inquilino_cambian(client
     cid, _ = inquilino_activo(client, auth, db)
     assert delegar(client, auth, cid, pagar=True, votar=True).status_code == 200
     s = estado(client, auth, MARTA)["sugerencias"]
-    assert "¿Cómo pago la administración?" in s and "¿Hay votaciones abiertas?" in s
+    assert "¿Cuánto debo de administración?" in s and "¿Hay votaciones abiertas?" in s
 
 
 def test_la_guardia_recibe_sugerencias_de_porteria(client, auth, sin_ia):
     # v4.4: la guardia vuelve a tener el chat, pero con SUS preguntas: nada de reservar, pagar ni votar.
     s = estado(client, auth, CEL)["sugerencias"]
-    assert len(s) == 4 and "¿Cómo registro el ingreso de un vehículo?" in s and "¿Cómo valido el PIN de un pase?" in s
+    assert len(s) == 4 and "¿Qué vehículos hay dentro?" in s and "¿Cómo valido el PIN de un pase?" in s
     blob = " ".join(s).lower()
     assert "reservo" not in blob and "votacion" not in blob and "votación" not in blob and "pago" not in blob
 

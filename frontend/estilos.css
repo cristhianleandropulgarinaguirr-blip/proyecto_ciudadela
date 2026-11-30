@@ -1832,8 +1832,6 @@ html[data-modo-demo]::after {
 .btn-idioma { gap: .35rem; font-weight: 700; letter-spacing: .02em; min-width: 44px; }
 .btn-idioma-nombre { display: none; }
 @media (min-width: 900px) { .btn-idioma-nombre { display: inline; font-weight: 600; } }
-.login-idioma { position: absolute; top: calc(.9rem + var(--safe-t)); right: 4.4rem; z-index: 2; }
-@media (min-width: 900px) { .login-idioma { right: 5.6rem; } }
 .voz-btn { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--tinta-2); cursor: pointer; }
 .voz-btn:hover { background: var(--laton-100); color: var(--tinta); }
 .voz-btn:focus-visible { outline: 2px solid var(--laton); outline-offset: 2px; }

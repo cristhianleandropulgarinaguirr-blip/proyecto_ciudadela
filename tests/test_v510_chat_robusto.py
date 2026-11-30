@@ -75,11 +75,11 @@ def test_el_historial_no_reenvia_las_promesas_vacias(client, auth, db, guion):
     assert "Voy a consultarlo" not in primera and "¿Qué tengo pendiente" in primera
 
 
-def test_los_roles_sin_consultas_no_activan_ningun_respaldo(client, auth, db, guion):
+def test_un_residente_nunca_recibe_las_consultas_de_la_administracion_ni_la_promesa_vacia(client, auth, db, guion):
+    _moras(client, auth)
     guion["chat"] = {"respuesta": "Voy a consultarlo.", "consulta": "residentes_en_mora"}
     r = preguntar(client, auth, "¿Qué residentes están en mora?", quien=ANA)
-    assert not r.get("tabla")
-    assert not any(s.startswith("Eres el clasificador") for s, _ in guion["llamadas"])
+    assert not r.get("tabla") and "300.000" not in str(r) and "Voy a consultarlo" not in r["respuesta"]
 
 
 def test_correccion_ortografica_no_cambia_palabras_que_no_se_parecen():

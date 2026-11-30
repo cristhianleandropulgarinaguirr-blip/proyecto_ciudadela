@@ -15,10 +15,10 @@ const CORTO = { lunes: "lun", martes: "mar", miércoles: "mié", jueves: "jue", 
 // v4.2 · Preguntas con las que arranca el chat según el ROL (lo que ese rol sí puede hacer). Son las de primer pintado: al abrir el chat el servidor
 // manda las suyas (/asistente/chat/estado → sugerencias), que además tienen en cuenta lo que el propietario delegó al inquilino.
 const INICIALES = {
-  Administrador: ["¿Cómo apruebo una reserva?", "¿Qué zonas están más congestionadas?", "¿Cómo registro un pago de administración?", "¿Cómo publico un aviso en la Cartelera?"],
-  Inquilino: ["¿Cómo reservo una zona?", "¿Cómo creo un pase QR para una visita?", "¿Qué puedo hacer como inquilino?", "¿Qué eventos hay próximamente?"],
-  Residente: ["¿Cómo reservo una zona?", "¿Qué día está más libre la Zona BBQ?", "¿Cómo creo un pase QR para una visita?", "¿Hay votaciones abiertas?"],
-  Guardia: ["¿Cómo registro el ingreso de un vehículo?", "¿Cómo valido el PIN de un pase?", "¿Cómo registro un paquete?", "¿Qué hago si no hay internet?"],      // v4.4
+  Administrador: ["¿Qué residentes están en mora?", "¿Qué tengo pendiente por gestionar?", "¿Hay reservas pendientes?", "¿Cómo registro un pago de administración?"],
+  Inquilino: ["¿Tengo paquetes en portería?", "¿Cuáles son mis reservas?", "¿Qué puedo hacer como inquilino?", "¿Qué eventos hay próximamente?"],
+  Residente: ["¿Cuánto debo de administración?", "¿Tengo paquetes en portería?", "¿Qué día está más libre la Zona BBQ?", "¿Hay votaciones abiertas?"],
+  Guardia: ["¿Cuántos paquetes hay en portería?", "¿Qué vehículos hay dentro?", "¿Hay trasteos aprobados?", "¿Cómo valido el PIN de un pase?"],      // v4.4 · v5.12: preguntas de DATOS reales
 };
 const TEMAS = {       // lo que el asistente dice que puede ayudar a hacer: solo cosas de ese rol
   Administrador: "reservas, cartera, cartelera, votaciones y la gestión del conjunto",
@@ -90,7 +90,7 @@ function agregarBot(r) {
   if (r.grafico) partes.push(grafico(r.grafico));
   if (r.solicitudes?.length) partes.push(solicitudes(r.solicitudes));
   if (r.accion) partes.push(h("a", { class: "btn suave chat-accion", href: r.accion.enlace, onclick: () => cerrar() }, r.accion.texto, icono("flecha", 16)));
-  if (r.aviso_ia) partes.push(h("p", { class: "chat-aviso-ia", role: "note" }, `Esta vez respondí sin IA. Motivo: ${r.aviso_ia}`));      // v5.9 · el modo básico ya no pasa en silencio
+  if (r.aviso_ia && rol === "Administrador") partes.push(h("p", { class: "chat-aviso-ia", role: "note" }, `Nota técnica (solo la ves tú como administrador): ${r.aviso_ia}`));      // v5.12 · el motivo técnico solo lo ve quien puede arreglarlo
   cuerpo.append(burbuja("bot", partes));
   if (r.sugerencias?.length) cuerpo.append(sugerencias(r.sugerencias));
   bajar();
@@ -122,8 +122,8 @@ function actualizarPie() {
   const aviso = `${BOT} puede equivocarse. No escribas cédulas, teléfonos ni claves.`;
   const quedan = estado && estado.ia && estado.restantes != null ? ` · ${estado.restantes} mensajes con IA hoy` : "";
   pie.textContent = aviso + quedan;
-  const tema = rol === "Guardia" ? "portería" : "datos de reservas";       // v4.4: al guardia no se le habla de reservas, sino de su trabajo
-  subtitulo.textContent = estado ? (estado.ia ? `Con IA · ${tema}` : `Modo básico · ${tema}`) : (rol === "Guardia" ? "Ayuda de portería" : "Datos reales de reservas");
+  const tema = rol === "Guardia" ? "portería" : "datos reales";       // v4.4: al guardia no se le habla de reservas, sino de su trabajo
+  subtitulo.textContent = estado?.ia ? `Con IA · ${tema}` : (rol === "Guardia" ? "Ayuda de portería" : "Respuestas con datos reales");      // v5.12 · ya no se muestra «Modo básico»: responde igual de bien
 }
 
 // ---------------------------------------------------------------- envío

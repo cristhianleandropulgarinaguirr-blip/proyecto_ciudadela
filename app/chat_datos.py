@@ -131,14 +131,14 @@ def perfil_de(db: Session, usuario) -> Perfil:
 def sugerencias_iniciales(p: Perfil) -> list[str]:
     """Las 4 preguntas con las que arranca el chat: solo cosas que ESE rol puede hacer en la app."""
     if p.rol == RolNombre.ADMINISTRADOR.value:
-        return ["¿Qué residentes están en mora?", "¿Qué tengo pendiente por gestionar?", "¿Cómo apruebo una reserva?", "¿Cómo registro un pago de administración?"]
+        return ["¿Qué residentes están en mora?", "¿Qué tengo pendiente por gestionar?", "¿Hay reservas pendientes?", "¿Cómo registro un pago de administración?"]
     if p.rol == RolNombre.GUARDIA.value:
-        return ["¿Cómo registro el ingreso de un vehículo?", "¿Cómo valido el PIN de un pase?", "¿Cómo registro un paquete?", "¿Qué hago si no hay internet?"]
+        return ["¿Cuántos paquetes hay en portería?", "¿Qué vehículos hay dentro?", "¿Hay trasteos aprobados?", "¿Cómo valido el PIN de un pase?"]
     if p.rol == RolNombre.INQUILINO.value:
-        return ["¿Cómo reservo una zona?", "¿Cómo creo un pase QR para una visita?",
-                "¿Cómo pago la administración?" if p.puede_pagar else "¿Qué puedo hacer como inquilino?",
+        return ["¿Tengo paquetes en portería?", "¿Cuáles son mis reservas?",
+                "¿Cuánto debo de administración?" if p.puede_pagar else "¿Qué puedo hacer como inquilino?",
                 "¿Hay votaciones abiertas?" if p.puede_votar else "¿Qué eventos hay próximamente?"]
-    return ["¿Cómo reservo una zona?", "¿Qué día está más libre la Zona BBQ?", "¿Cómo creo un pase QR para una visita?", "¿Hay votaciones abiertas?"]
+    return ["¿Cuánto debo de administración?", "¿Tengo paquetes en portería?", "¿Qué día está más libre la Zona BBQ?", "¿Hay votaciones abiertas?"]
 
 
 # Preguntas de seguimiento «genéricas» que el modo básico (y a veces la IA) ofrecen: se reescriben o se quitan si no encajan con el rol.
@@ -337,6 +337,24 @@ AYUDA_BASICA = [
 ]
 
 
+_SOLO_VECINOS = ("(pagar|pago", "(paquete", "(visita", "(queja", "(dano", "(comercio", "(cancelar")
+
+
+def _ayuda_basica_para(perfil: Optional[Perfil]) -> list:
+    """v5.12 · Administración y portería no reciben respuestas pensadas para vecinos («En Mis pagos ves cuánto debes»)."""
+    if perfil is not None and perfil.rol in (RolNombre.ADMINISTRADOR.value, RolNombre.GUARDIA.value):
+        return [a for a in AYUDA_BASICA if not a[0].startswith(_SOLO_VECINOS)]
+    return AYUDA_BASICA
+
+
+CAPACIDADES = {
+    RolNombre.ADMINISTRADOR.value: "Puedo traerte datos reales: residentes en mora, el saldo de un apartamento, el resumen de la cartera, pagos recientes, reservas pendientes o de hoy, PQRS abiertas, daños, trasteos, arrendamientos, paquetes sin recoger, vehículos y visitantes dentro, y tus avisos por gestionar. También te explico cómo se hace cada cosa en la app.",
+    RolNombre.GUARDIA.value: "Puedo mostrarte los paquetes que hay en portería, los vehículos y visitantes que están dentro, los trasteos aprobados y las reservas de hoy, y explicarte paso a paso cómo registrar vehículos, validar un PIN o un QR, entregar paquetes o trabajar sin internet.",
+    RolNombre.RESIDENTE.value: "Puedo decirte cuánto debes de administración, si tienes paquetes en portería, cuáles son tus reservas y tus visitantes autorizados, qué votaciones y eventos hay, y qué días están más libres las zonas comunes. También te explico cómo hacer cada trámite en la app.",
+    RolNombre.INQUILINO.value: "Puedo decirte si tienes paquetes en portería, cuáles son tus reservas y tus visitantes autorizados, qué eventos hay y qué días están más libres las zonas comunes, y explicarte cómo hacer cada trámite en la app. El pago y el voto del apartamento dependen de lo que tu propietario te haya delegado.",
+}
+
+
 def _fmt_fecha(f: datetime) -> str:
     return f"{DIAS[f.weekday()]} {f:%d/%m} a las {((f.hour + 11) % 12) + 1}:{f:%M} {'a. m.' if f.hour < 12 else 'p. m.'}"
 
@@ -435,6 +453,13 @@ def responder_basico(texto: str, stats: dict, zona_previa: Optional[str] = None,
     """Responde con los datos reales cuando no hay IA (o falló). Devuelve {respuesta, zona, accion, sugerencias}.
     Con `perfil` (v4.2) las respuestas y los seguimientos son los de ese rol; sin él se comporta como siempre (residente)."""
     r = _responder_basico(texto, stats, zona_previa, info, perfil)
+    if r.get("generico"):                                         # v5.12 · no se entendió: se reintenta con las palabras mal escritas (o dictadas) corregidas
+        from app import chat_consultas
+        corregido = chat_consultas.corregir_ortografia(_plano(texto))
+        if corregido and corregido != _plano(texto):
+            r2 = _responder_basico(corregido, stats, zona_previa, info, perfil)
+            if not r2.get("generico"):
+                r = r2
     if perfil is not None:
         r["sugerencias"] = adaptar_sugerencias(r["sugerencias"], perfil, texto)
     return r
@@ -446,6 +471,11 @@ def _responder_basico(texto: str, stats: dict, zona_previa: Optional[str], info:
         propia = _ayuda_por_perfil(plano, perfil)
         if propia is not None:
             return propia
+    rol = perfil.rol if perfil is not None else RolNombre.RESIDENTE.value
+    if re.search(r"^(muchas |mil )?gracias\b|^(ok|listo|vale|perfecto|genial|excelente|super)\b.{0,12}$|\bmil gracias\b", plano) and len(plano) < 40:
+        return {"respuesta": "¡Con mucho gusto! Si necesitas algo más, aquí estoy.", "zona": None, "accion": None, "sugerencias": sugerencias_iniciales(perfil or Perfil())[:3]}
+    if re.search(r"\b(que (?:puedes|sabes|haces)|en que me (?:ayudas|puedes ayudar)|que (?:me )?ofreces|ayuda|help|como funcionas|quien eres)\b", plano) and len(plano) < 60:
+        return {"respuesta": CAPACIDADES.get(rol, CAPACIDADES[RolNombre.RESIDENTE.value]), "zona": None, "accion": None, "sugerencias": sugerencias_iniciales(perfil or Perfil())[:3]}
     zona = detectar_zona(texto) or zona_previa
     quiere_libre = bool(re.search(r"\b(libre|libres|tranquil\w*|vacio|vacia|menos (?:concurrid|congestion|lleno|ocupad)\w*|mejor dia)\b", plano))
     pregunta_demanda = bool(re.search(r"(congestion|concurrid|lleno|llena|ocupad|mas visitad|mas usad|dias?|suele|cuando|horario|franja|tarde|noche|manana)", plano))
@@ -465,7 +495,7 @@ def _responder_basico(texto: str, stats: dict, zona_previa: Optional[str], info:
         return {"respuesta": " ".join(partes) or "No hay eventos programados ni avisos recientes en la Cartelera.", "zona": None,
                 "accion": "anuncios", "sugerencias": ["¿Hay votaciones abiertas?"]}
     if not pregunta_demanda_zona(plano, zona):
-        for patron, ayuda, accion in AYUDA_BASICA:
+        for patron, ayuda, accion in _ayuda_basica_para(perfil):
             if re.search(patron, plano):
                 return {"respuesta": ayuda, "zona": None, "accion": accion, "sugerencias": ["¿Cómo reservo una zona?", "¿Hay votaciones abiertas?", "¿Qué eventos hay próximamente?"]}
 
@@ -500,13 +530,10 @@ def _responder_basico(texto: str, stats: dict, zona_previa: Optional[str], info:
         return {"respuesta": f"Las zonas con más demanda son: {top}. Dime de cuál quieres saber los días más congestionados.", "zona": None, "accion": None,
                 "sugerencias": [f"¿Qué días se congestiona {totales[0][1]}?"]}
 
-    if perfil is not None and perfil.rol == RolNombre.GUARDIA.value:
-        return {"respuesta": "¡Hola! Te ayudo con todo lo relacionado con la portería y nuestro conjunto: vehículos, pases QR, visitantes a pie, paquetes y trasteos. "
-                             "Por ahora estoy en modo básico, así que pregúntame algo concreto, por ejemplo «¿cómo registro un paquete?».",
-                "zona": None, "accion": None, "sugerencias": ["¿Cómo registro el ingreso de un vehículo?", "¿Cómo valido el PIN de un pase?", "¿Qué hago si no hay internet?"]}
-    return {"respuesta": "¡Hola! Te ayudo con todo lo relacionado con la app y nuestro conjunto: reservas, pagos, paquetes, visitas, votaciones, eventos y más. "
-                         "Por ahora estoy en modo básico, así que pregúntame algo concreto, por ejemplo «¿cómo reservo una zona?».",
-            "zona": None, "accion": None, "sugerencias": ["¿Cómo reservo una zona?", "¿Hay votaciones abiertas?", "¿Qué días suele estar más congestionado el BBQ?"]}
+    saludo = bool(re.match(r"^(hola|holi|buenas|buenos dias|buenas tardes|buenas noches|hey|saludos|que tal)\b", plano)) and len(plano) < 30
+    inicio = "¡Hola! " if saludo else "No estoy seguro de haber entendido tu pregunta, pero con gusto te ayudo. "
+    return {"respuesta": inicio + CAPACIDADES.get(rol, CAPACIDADES[RolNombre.RESIDENTE.value]) + " Pregúntame con tus palabras, por ejemplo una de las sugerencias de abajo.",
+            "zona": None, "accion": None, "generico": True, "sugerencias": sugerencias_iniciales(perfil or Perfil())[:3]}
 
 
 def pregunta_demanda_zona(plano: str, zona: Optional[str]) -> bool:

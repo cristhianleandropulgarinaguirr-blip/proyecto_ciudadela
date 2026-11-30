@@ -44,7 +44,7 @@ def test_idioma_invalido_se_rechaza(client, auth, con_ia):
 
 def test_el_idioma_tambien_sirve_a_residentes_y_el_modo_basico_no_se_rompe(client, auth, con_ia, monkeypatch):
     r = client.post("/asistente/chat", json={"mensaje": "How do I reserve the BBQ area?", "historial": [], "idioma": "en"}, headers=auth(ANA))
-    assert r.status_code == 200 and "<idioma_de_respuesta>English" in _entradas(con_ia)[-1]
+    assert r.status_code == 200 and any("<idioma_de_respuesta>English" in e for e in _entradas(con_ia))
     from app import config
     monkeypatch.setattr(config, "IA_API_KEY", "")                                                                   # sin IA: responde la guía (en español)
     r = client.post("/asistente/chat", json={"mensaje": "How do I reserve the BBQ area?", "historial": [], "idioma": "en"}, headers=auth(ANA))

@@ -9,6 +9,7 @@
 import json
 import logging
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -125,7 +126,7 @@ def _error_http(codigo: int) -> IAError:
     return IAError("El asistente no está disponible en este momento. Puedes usar el formulario normal.", 503)
 
 
-def _llamar_gemini(cliente: httpx.Client, modelo: str, sistema: str, usuario: str, esquema: Optional[dict]) -> httpx.Response:
+def _llamar_gemini(cliente: httpx.Client, modelo: str, sistema: str, usuario: str, esquema: Optional[dict], timeout: Optional[float] = None) -> httpx.Response:
     generacion = {"responseMimeType": "application/json", "maxOutputTokens": 2048}     # holgura: en Gemini 3 el «pensamiento» también gasta tokens
     if modelo.startswith("gemini-3"):
         # Google recomienda no tocar la temperatura en Gemini 3 y controlar la velocidad con el nivel de pensamiento.
@@ -140,7 +141,8 @@ def _llamar_gemini(cliente: httpx.Client, modelo: str, sistema: str, usuario: st
         "contents": [{"role": "user", "parts": [{"text": usuario}]}],
         "generationConfig": generacion,
     }
-    return cliente.post(f"{URL_GEMINI}/models/{modelo}:generateContent", json=cuerpo, headers={"x-goog-api-key": config.IA_API_KEY})
+    extra = {"timeout": timeout} if timeout else {}
+    return cliente.post(f"{URL_GEMINI}/models/{modelo}:generateContent", json=cuerpo, headers={"x-goog-api-key": config.IA_API_KEY}, **extra)
 
 
 def _modelos_gemini() -> list[str]:
@@ -149,7 +151,7 @@ def _modelos_gemini() -> list[str]:
     return list(dict.fromkeys([principal, *config.IA_MODELOS_RESPALDO]))
 
 
-def generar_json(sistema: str, usuario: str, esquema_gemini: Optional[dict] = None, *, cliente: Optional[httpx.Client] = None) -> dict:
+def generar_json(sistema: str, usuario: str, esquema_gemini: Optional[dict] = None, *, cliente: Optional[httpx.Client] = None, presupuesto: Optional[float] = None) -> dict:
     """Pide una respuesta JSON al proveedor configurado. Lanza IAError (con mensaje apto para el usuario) si algo falla.
     v5.9 · En Gemini, antes de rendirse: si el esquema es rechazado (400) reintenta el MISMO modelo sin esquema, y si el modelo no existe (404),
     está saturado (429/5xx) o tarda demasiado, prueba el siguiente de IA_MODELOS_RESPALDO."""
@@ -157,17 +159,21 @@ def generar_json(sistema: str, usuario: str, esquema_gemini: Optional[dict] = No
         raise IAError("El asistente no está activado en este servidor. Puedes usar el formulario normal.", 503)
     proveedor = config.PROVEEDOR_IA
     modelo = config.IA_MODELO or MODELOS_POR_DEFECTO[proveedor]
+    limite = time.monotonic() + (presupuesto or config.IA_TIMEOUT_SEGUNDOS * 2)   # v5.12 · tiempo TOTAL: con varios modelos de respaldo nadie espera minutos
     cerrar = cliente is None
     cliente = cliente or httpx.Client(timeout=config.IA_TIMEOUT_SEGUNDOS)
     try:
         if proveedor == "gemini":
             res, fallo = None, None
             for m in _modelos_gemini():
+                restante = limite - time.monotonic()
+                if restante < 2 and (res is not None or fallo is not None):
+                    break                                                       # se acabó el tiempo: se responde con lo que haya (el chat usa su modo local)
                 try:
-                    res = _llamar_gemini(cliente, m, sistema, usuario, esquema_gemini)
+                    res = _llamar_gemini(cliente, m, sistema, usuario, esquema_gemini, max(2.0, min(config.IA_TIMEOUT_SEGUNDOS, restante)))
                     if res.status_code == 400 and esquema_gemini:
                         logger.warning("Gemini (%s) rechazó el esquema (HTTP 400); se reintenta sin esquema", m)
-                        res = _llamar_gemini(cliente, m, sistema, usuario, None)
+                        res = _llamar_gemini(cliente, m, sistema, usuario, None, max(2.0, min(config.IA_TIMEOUT_SEGUNDOS, limite - time.monotonic())))
                 except (httpx.TimeoutException, httpx.HTTPError) as e:
                     fallo = e
                     logger.warning("Gemini (%s) no respondió (%s); se prueba el siguiente modelo", m, type(e).__name__)
