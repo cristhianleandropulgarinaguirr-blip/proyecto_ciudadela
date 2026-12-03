@@ -19,6 +19,8 @@ jobs:
           node-version: "22"
       - run: node --test tests/js/atras.test.mjs      # v4.2 · botón «Atrás» del celular
       - run: node --test tests/js/imports.test.mjs    # v5.5 · que ningún import del frontend apunte a algo que no existe
+      - run: node --test tests/js/i18n.test.mjs       # v5.13 · idioma español/inglés
+      - run: node --test tests/js/voz.test.mjs        # v5.13 · dictado por voz
       - run: python -m pytest -q
         env:
           SECRET_KEY: clave-solo-para-ci-0123456789abcdef0123456789

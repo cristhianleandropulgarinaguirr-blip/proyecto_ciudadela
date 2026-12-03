@@ -44,6 +44,7 @@ _VALORES_DE_PRUEBA = {
     "TELEGRAM_BOT_TOKEN": "",
     "TELEGRAM_CHAT_ID": "",
     "MARCA_COLOR": "",
+    "SENTRY_DSN": "",             # v5.13: las pruebas jamás envían nada a Sentry, aunque tu .env tenga un DSN real
 }
 os.environ.update(_VALORES_DE_PRUEBA)
 

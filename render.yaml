@@ -87,6 +87,8 @@ services:
         value: "1"
       - key: LANDING_ACTIVA           # v4.7 · «0» en la APP REAL: la raíz (/) abre directo la app y «Solicitar demo» queda desactivado. La landing vive SOLO en el servicio de la demo (ver abajo).
         value: "0"
+      - key: SENTRY_DSN               # v5.13 · avisos de errores (opcional). Pégalo solo en el panel de Render; sin él no se envía nada
+        sync: false
       - key: MARCA_NOMBRE             # v4.0 · white-label (todo opcional: sin ellas la app es «Ciudadela Digital»)
         sync: false
       - key: MARCA_NOMBRE_CORTO

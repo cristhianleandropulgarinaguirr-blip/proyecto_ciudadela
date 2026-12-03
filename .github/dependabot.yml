@@ -1,0 +1,14 @@
+# v5.13 · Dependabot: cada semana revisa requirements.txt y las acciones de GitHub, y abre un Pull Request si una librería tiene una versión
+# nueva o una falla de seguridad conocida. Nada se aplica solo: tú ves el PR, la CI corre las pruebas y decides si lo unes.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

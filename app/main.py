@@ -10,7 +10,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import config, marca
+from app import config, marca, monitoreo
 from app.flags import exige_modulo
 from app.routers import (
     anuncios, arrendamientos, asamblea_acta, asamblea_votos, asambleas, asistente, auditoria, auth, comercio, dashboard, demo, documentos, emergencias, importaciones, legal, modulos, notificaciones, paquetes, pagos_simulados, paz_y_salvo, pqrs, push, qr, reportes,
@@ -18,6 +18,7 @@ from app.routers import (
 )
 
 logging.basicConfig(level=logging.INFO)
+monitoreo.iniciar()      # v5.13 · avisos de errores a Sentry (solo si defines SENTRY_DSN; sin ella no hace nada)
 if config.MODO_DEMO:
     logging.getLogger("ciudadela").warning("MODO DEMO activo · base de datos: %s · archivos: %s (nada de esto toca tu app real)",
                                            config.DATABASE_URL.split("@")[-1], config.UPLOAD_DIR)
@@ -79,7 +80,7 @@ TAGS = [
 # Las tablas se crean con migraciones de Alembic (alembic upgrade head), no aquí.
 # Con DOCS_ACTIVAS=0 las tres rutas de documentación desaparecen (responden 404), como si no existieran.
 app = FastAPI(title="Mi Proyecto SENA API – Propiedad Horizontal", description=DESCRIPCION,
-              version="5.9.2", openapi_tags=TAGS,
+              version=config.APP_VERSION, openapi_tags=TAGS,
               docs_url="/docs" if config.DOCS_ACTIVAS else None,
               redoc_url="/redoc" if config.DOCS_ACTIVAS else None,
               openapi_url="/openapi.json" if config.DOCS_ACTIVAS else None)

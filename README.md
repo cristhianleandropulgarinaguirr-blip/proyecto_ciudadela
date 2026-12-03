@@ -490,3 +490,7 @@ Cambios pedidos por el instructor (entrega 1 de 2; la v5.8 trae inglés/español
 ## Versión 5.6 · Rol Mantenimiento (enlace de técnico, sin cuenta) — recuerda `alembic upgrade head` (migración 0026)
 
 El administrador le comparte a un técnico un **enlace temporal atado a un solo reporte de daño**. El técnico entra sin cuenta (página `/tecnico/<token>`), ve solo el apartamento, la descripción y la foto del daño —nunca el nombre ni el teléfono del residente— y solo puede pasar el estado a *En reparación* o *Solucionado* subiendo su foto de evidencia con una nota. Cada cambio queda en la auditoría y avisa al residente. El enlace vence pronto (72 h por defecto), se puede anular y se cierra solo al quedar solucionado. Color del rol: naranja de obra. Detalle, riesgos y pasos para publicar: [`docs/historial/PASOS_V5.6.md`](docs/historial/PASOS_V5.6.md).
+
+## Versión 5.13 · Calidad y operación — recuerda `pip install -r requirements.txt` (sin migración)
+Monitoreo de errores opcional con Sentry (`SENTRY_DSN`), respaldo cifrado de la base de datos (Actions → «Respaldo de la base de datos»), Dependabot, las pruebas de JavaScript completas en la CI y una lista de chequeo para la entrega. Guía: `docs/historial/PASOS_V5.13.md` · lista: `docs/CHECKLIST_PRUEBAS.md`.
+

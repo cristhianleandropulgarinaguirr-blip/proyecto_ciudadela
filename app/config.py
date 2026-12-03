@@ -252,3 +252,12 @@ MODULO_COMERCIO = _si("MODULO_COMERCIO", "1")        # clasificados / comercio i
 MODULO_CHAT = _si("MODULO_CHAT", "1")                # asistente de chat (con IA o en modo básico)
 MODULO_VOZ = _si("MODULO_VOZ", "1")                  # dictado por voz (solo navegador)
 MODULO_IDIOMA = _si("MODULO_IDIOMA", "1")            # cambio de idioma a inglés (solo navegador)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# v5.13 · MONITOREO DE ERRORES (Sentry). Opcional: sin SENTRY_DSN la app funciona exactamente igual y no envía nada a nadie.
+# Con SENTRY_DSN, cada error INESPERADO (los «500») llega a tu panel de Sentry con el archivo y la línea donde ocurrió.
+# Privacidad (Ley 1581): NO se envían correos, cookies, contraseñas, cuerpos de peticiones ni variables locales. Solo el rastro técnico del error.
+SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+SENTRY_ENTORNO = os.getenv("SENTRY_ENTORNO", "").strip() or ("demo" if MODO_DEMO else "produccion")
+APP_VERSION = "5.13"
